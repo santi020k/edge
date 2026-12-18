@@ -60,12 +60,56 @@ export function createD1RateLimitStore(db: RateLimitD1Like, tableName = "edge_ra
   };
 }
 
+export interface PruneExpiredRateLimitsOptions {
+  /** Maximum rows deleted per call, so one run stays well inside D1 query limits. Defaults to 1000. */
+  batchSize?: number;
+  now?: () => number;
+  tableName?: string;
+}
+
+/**
+ * Deletes expired rate-limit buckets (oldest first, at most `batchSize` rows) and returns how many were removed.
+ * The D1 store never deletes rows on the request path, so call this from a scheduled (cron) handler; when it returns
+ * `batchSize`, more expired rows remain for the next run.
+ */
+export async function pruneExpiredRateLimits(
+  db: RateLimitD1Like,
+  options: PruneExpiredRateLimitsOptions = {},
+): Promise<number> {
+  const tableName = options.tableName ?? "edge_rate_limits";
+  if (!VALID_TABLE_NAME.test(tableName)) {
+    throw new Error(`Invalid rate-limit table name: ${tableName}`);
+  }
+  const batchSize = options.batchSize ?? 1000;
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1) {
+    throw new RangeError("pruneExpiredRateLimits batchSize must be a positive integer");
+  }
+  const nowEpochSeconds = Math.floor((options.now ?? (() => Date.now()))() / 1000);
+  const result = await db
+    .prepare(
+      `DELETE FROM ${tableName}
+       WHERE rowid IN (
+         SELECT rowid FROM ${tableName} WHERE expires_at <= ? ORDER BY expires_at LIMIT ?
+       )`,
+    )
+    .bind(nowEpochSeconds, batchSize)
+    .run();
+  const changes = (result as { meta?: { changes?: number } } | null)?.meta?.changes;
+  return Number(changes ?? 0);
+}
+
+/** Single-isolate store for tests and local development. Counters are not shared across Workers isolates. */
 export function createMemoryRateLimitStore(): RateLimitStore {
   const buckets = new Map<string, { count: number; expiresAt: number }>();
   return {
     increment: (keyHash, windowSeconds, nowEpochSeconds) => {
       const bucketStart = Math.floor(nowEpochSeconds / windowSeconds) * windowSeconds;
       const expiresAt = bucketStart + windowSeconds;
+      for (const [bucketKey, bucket] of buckets) {
+        if (bucket.expiresAt <= nowEpochSeconds) {
+          buckets.delete(bucketKey);
+        }
+      }
       const compositeKey = `${keyHash}:${bucketStart}`;
       const existing = buckets.get(compositeKey);
       const nextCount = (existing?.count ?? 0) + 1;
@@ -85,17 +129,28 @@ export interface RateLimitMiddlewareOptions {
   windowSeconds: number;
 }
 
+/**
+ * Returns the Cloudflare-provided `CF-Connecting-IP`, or `"anonymous"` when absent (all such callers share one
+ * bucket). `X-Forwarded-For` is deliberately ignored because clients can set it freely to evade limits; supply
+ * `resolveClientKey` if you run behind a different trusted proxy.
+ */
 export function extractClientIp(context: Context): string {
   const cfIp = context.req.header("CF-Connecting-IP")?.trim();
   if (cfIp) return cfIp;
-  const forwarded = context.req.header("X-Forwarded-For")?.split(",")[0]?.trim();
-  if (forwarded) return forwarded;
   return "anonymous";
 }
 
 export function createRateLimitMiddleware(options: RateLimitMiddlewareOptions): MiddlewareHandler {
-  if (options.limit < 1 || options.windowSeconds < 1) {
-    throw new RangeError("Rate limit and windowSeconds must be positive numbers");
+  if (
+    !Number.isSafeInteger(options.limit) ||
+    !Number.isSafeInteger(options.windowSeconds) ||
+    options.limit < 1 ||
+    options.windowSeconds < 1
+  ) {
+    throw new RangeError("Rate limit and windowSeconds must be positive integers");
+  }
+  if (!options.hmacSecret) {
+    throw new Error("Rate limit hmacSecret must not be empty");
   }
   const now = options.now ?? (() => Date.now());
   const resolveClientKey = options.resolveClientKey ?? extractClientIp;

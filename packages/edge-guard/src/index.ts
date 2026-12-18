@@ -1,7 +1,10 @@
 export {
+  type AccessJwksCache,
+  type AccessJwksCacheOptions,
   type CloudflareAccessClaims,
   type CloudflareAccessMiddlewareOptions,
   type CloudflareAccessVerifyOptions,
+  createAccessJwksCache,
   createCloudflareAccessMiddleware,
   verifyCloudflareAccessJwt,
 } from "./access.js";
@@ -10,6 +13,8 @@ export {
   createMemoryRateLimitStore,
   createRateLimitMiddleware,
   extractClientIp,
+  type PruneExpiredRateLimitsOptions,
+  pruneExpiredRateLimits,
   RATE_LIMIT_MIGRATION_SQL,
   type RateLimitD1Like,
   type RateLimitMiddlewareOptions,

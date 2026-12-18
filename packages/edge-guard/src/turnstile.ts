@@ -1,8 +1,9 @@
 import { EdgeError } from "@santi020k/edge-core";
 import type { Context, MiddlewareHandler } from "hono";
-import { extractClientIp } from "./rate-limit.js";
 
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+/** Cloudflare documents a 2048-character maximum for Turnstile response tokens. */
+const MAX_TOKEN_LENGTH = 2048;
 
 export interface TurnstileVerifyInput {
   expectedAction?: string;
@@ -27,30 +28,51 @@ interface TurnstileApiResponse {
   success?: boolean;
 }
 
+/**
+ * Calls the Turnstile verification endpoint. Fails closed: network errors, non-2xx responses, unparsable bodies, and anything other
+ * than `success: true` (plus matching hostname/action when expected) return `ok: false`. Never throws for remote
+ * failures.
+ */
 export async function verifyTurnstileToken(input: TurnstileVerifyInput): Promise<TurnstileVerifyResult> {
-  if (!input.token.trim()) {
+  const token = input.token.trim();
+  if (!token) {
     return { errorCodes: ["missing-input-response"], ok: false };
+  }
+  if (token.length > MAX_TOKEN_LENGTH) {
+    return { errorCodes: ["invalid-input-response"], ok: false };
+  }
+  if (!input.secretKey) {
+    return { errorCodes: ["missing-input-secret"], ok: false };
   }
   const fetcher = input.fetcher ?? globalThis.fetch;
   const body = new URLSearchParams({
-    response: input.token.trim(),
+    response: token,
     secret: input.secretKey,
     ...(input.remoteIp ? { remoteip: input.remoteIp } : {}),
   });
 
-  const response = await fetcher(TURNSTILE_VERIFY_URL, {
-    body: body.toString(),
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    method: "POST",
-  });
-
-  if (!response.ok) {
-    return { errorCodes: [`http_${response.status}`], ok: false };
+  let parsed: TurnstileApiResponse;
+  try {
+    const response = await fetcher(TURNSTILE_VERIFY_URL, {
+      body: body.toString(),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      method: "POST",
+    });
+    if (!response.ok) {
+      return { errorCodes: [`http_${response.status}`], ok: false };
+    }
+    parsed = (await response.json()) as TurnstileApiResponse;
+  } catch {
+    return { errorCodes: ["verification-unavailable"], ok: false };
   }
 
-  const parsed = (await response.json()) as TurnstileApiResponse;
-  const errorCodes = Array.isArray(parsed["error-codes"]) ? parsed["error-codes"] : [];
-  if (!parsed.success) {
+  if (!parsed || typeof parsed !== "object") {
+    return { errorCodes: ["verification-invalid-response"], ok: false };
+  }
+  const errorCodes = Array.isArray(parsed["error-codes"])
+    ? parsed["error-codes"].filter((code): code is string => typeof code === "string")
+    : [];
+  if (parsed.success !== true) {
     return { errorCodes, ok: false };
   }
   if (input.expectedHostname && parsed.hostname !== input.expectedHostname) {
@@ -92,6 +114,7 @@ export function createTurnstileMiddleware(options: TurnstileMiddlewareOptions): 
 
   return async (context, next) => {
     const token = await extractToken(context);
+    const clientIp = context.req.header("CF-Connecting-IP")?.trim();
     if (!token) {
       throw new EdgeError("Missing human verification token", { code: "turnstile_missing", status: 400 });
     }
@@ -99,7 +122,7 @@ export function createTurnstileMiddleware(options: TurnstileMiddlewareOptions): 
       ...(options.expectedAction ? { expectedAction: options.expectedAction } : {}),
       ...(options.expectedHostname ? { expectedHostname: options.expectedHostname } : {}),
       ...(options.fetcher ? { fetcher: options.fetcher } : {}),
-      remoteIp: extractClientIp(context),
+      ...(clientIp ? { remoteIp: clientIp } : {}),
       secretKey: options.secretKey,
       token,
     });
