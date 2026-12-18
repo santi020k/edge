@@ -1,5 +1,9 @@
 import { EdgeError } from "@santi020k/edge-core";
 
+import { assertLocalhostOrigin } from "./localhost.js";
+
+export { assertLocalhostOrigin };
+
 export interface EmailMessage {
   html: string;
   idempotencyKey?: string;
@@ -134,23 +138,6 @@ export interface MemoryEmailTransport extends EmailTransport {
   inbox: readonly (EmailMessage & { id: string })[];
 }
 
-const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-export function assertLocalhostOrigin(origin: string): void {
-  let hostname = "";
-  try {
-    hostname = new URL(origin).hostname;
-  } catch {
-    // Unparsable origins are treated as non-local.
-  }
-  if (!LOCAL_HOSTNAMES.has(hostname)) {
-    throw new EdgeError("Memory email transport is allowed only on localhost", {
-      code: "email_localhost_only",
-      status: 403,
-    });
-  }
-}
-
 /**
  * In-memory inbox for tests and local development. `origin` (the request or app origin) is required and must be
  * `localhost`, `127.0.0.1`, or `[::1]`, so a misconfigured production Worker fails instead of silently dropping mail.
@@ -252,3 +239,5 @@ export function renderTransactionalEmail(input: TransactionalEmailTemplateInput)
 
   return { html, text: textParts.join("\n") };
 }
+
+export { createEmailPreviewHandler } from "./preview.js";
