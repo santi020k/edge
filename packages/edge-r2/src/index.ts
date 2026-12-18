@@ -24,8 +24,24 @@ export interface R2BucketContract {
 const SAFE_SEGMENT = /^[a-zA-Z0-9_-]{1,64}$/u;
 const SAFE_EXTENSION = /^[a-z0-9]{1,10}$/u;
 
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+const GIF87A_SIGNATURE = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61] as const;
+const GIF89A_SIGNATURE = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61] as const;
+const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
+
+/** Delete calls are chunked to the R2 per-request key limit. */
+const R2_MAX_DELETE_KEYS = 1000;
+
+/** Content types that browsers render without executing script; anything else is served as an attachment. */
+const INLINE_SAFE_CONTENT_TYPES = new Set(["application/pdf", "image/gif", "image/jpeg", "image/png", "image/webp"]);
+
+function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
+  return bytes.length >= signature.length && signature.every((byte, index) => bytes[index] === byte);
+}
+
+/** Detects PNG, JPEG, WebP, GIF, and PDF from leading magic bytes only; returns `null` for anything else. */
 export function sniffMimeType(bytes: Uint8Array): string | null {
-  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+  if (startsWith(bytes, PNG_SIGNATURE)) {
     return "image/png";
   }
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
@@ -44,10 +60,10 @@ export function sniffMimeType(bytes: Uint8Array): string | null {
   ) {
     return "image/webp";
   }
-  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+  if (startsWith(bytes, GIF87A_SIGNATURE) || startsWith(bytes, GIF89A_SIGNATURE)) {
     return "image/gif";
   }
-  if (bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+  if (startsWith(bytes, PDF_SIGNATURE)) {
     return "application/pdf";
   }
   return null;
@@ -61,6 +77,9 @@ export interface ValidateUploadInput {
 }
 
 export function validateUpload(input: ValidateUploadInput): { byteLength: number; contentType: string } {
+  if (!Number.isSafeInteger(input.maxBytes) || input.maxBytes < 1) {
+    throw new RangeError("validateUpload maxBytes must be a positive integer");
+  }
   if (input.bytes.byteLength === 0) {
     throw new EdgeError("Uploaded file is empty", { code: "r2_empty_upload", status: 400 });
   }
@@ -120,6 +139,12 @@ export async function createSignedObjectToken(input: {
   secret: string;
   ttlSeconds: number;
 }): Promise<string> {
+  if (!Number.isSafeInteger(input.ttlSeconds) || input.ttlSeconds < 1) {
+    throw new RangeError("Signed object token ttlSeconds must be a positive integer");
+  }
+  if (!input.key) {
+    throw new EdgeError("Signed object token key must not be empty", { code: "r2_invalid_key", status: 400 });
+  }
   const nowSeconds = Math.floor((input.now ?? (() => Date.now()))() / 1000);
   const claims: SignedObjectClaims = {
     action: input.action,
@@ -131,6 +156,10 @@ export async function createSignedObjectToken(input: {
   return `${payload}.${signature}`;
 }
 
+/**
+ * Verifies signature, action, and expiry. The returned `key` is the only object the token grants access to; callers
+ * must use it (or compare it to the requested key) instead of trusting a key from the request URL.
+ */
 export async function verifySignedObjectToken(input: {
   expectedAction: "read" | "write";
   now?: () => number;
@@ -145,9 +174,19 @@ export async function verifySignedObjectToken(input: {
   if (!timingSafeEqual(signature, expectedSignature)) {
     throw new EdgeError("Invalid signed media token", { code: "r2_token_invalid", status: 401 });
   }
-  const claims = JSON.parse(base64UrlDecodeString(payload)) as Partial<SignedObjectClaims>;
+  let claims: Partial<SignedObjectClaims>;
+  try {
+    claims = (JSON.parse(base64UrlDecodeString(payload)) ?? {}) as Partial<SignedObjectClaims>;
+  } catch (error) {
+    throw new EdgeError("Malformed signed media token", { cause: error, code: "r2_token_malformed", status: 401 });
+  }
   const nowSeconds = Math.floor((input.now ?? (() => Date.now()))() / 1000);
-  if (claims.action !== input.expectedAction || typeof claims.key !== "string" || typeof claims.exp !== "number") {
+  if (
+    claims.action !== input.expectedAction ||
+    typeof claims.key !== "string" ||
+    !claims.key ||
+    typeof claims.exp !== "number"
+  ) {
     throw new EdgeError("Signed media token scope mismatch", { code: "r2_token_scope", status: 403 });
   }
   if (claims.exp <= nowSeconds) {
@@ -166,10 +205,13 @@ export async function serveProtectedObject(
     return new Response(null, { headers: { "Cache-Control": "no-store" }, status: 404 });
   }
   const etag = `"${object.etag}"`;
+  const contentType = object.httpMetadata?.contentType ?? "application/octet-stream";
+  const baseType = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
   const headers = new Headers({
     "Cache-Control": options.cacheControl ?? "private, no-store",
-    "Content-Disposition": options.contentDisposition ?? "inline",
-    "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
+    "Content-Disposition":
+      options.contentDisposition ?? (INLINE_SAFE_CONTENT_TYPES.has(baseType) ? "inline" : "attachment"),
+    "Content-Type": contentType,
     ETag: etag,
     "X-Content-Type-Options": "nosniff",
   });
@@ -216,8 +258,8 @@ export async function sweepOrphanObjects(input: {
     cursor = page.cursor;
   }
 
-  if (deleted.length > 0) {
-    await input.bucket.delete(deleted);
+  for (let offset = 0; offset < deleted.length; offset += R2_MAX_DELETE_KEYS) {
+    await input.bucket.delete(deleted.slice(offset, offset + R2_MAX_DELETE_KEYS));
   }
   return { deleted, inspected };
 }
