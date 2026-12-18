@@ -63,6 +63,7 @@ describe("@santi020k/edge-billing D1 entitlement ledger", () => {
       assert.equal(await ledger.recordWebhookEventOnce("stripe", "evt_1", "invoice.paid"), false);
 
       await ledger.upsertEntitlement({
+        eventAt: clock.now(),
         expiresAt: clock.now() + 3_600_000,
         externalRef: "sub_123",
         planKey: "pro-annual",
@@ -80,6 +81,44 @@ describe("@santi020k/edge-billing D1 entitlement ledger", () => {
       clock.advance(3_601_000);
       assert.equal(await ledger.hasEntitlement("user_1", "doppel"), false);
       assert.deepEqual(await ledger.getActiveEntitlements("user_1"), []);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("ignores out-of-order events so a delayed renewal cannot undo a refund", async () => {
+    const db = createMockD1Database();
+    const clock = createTestClock(1_700_000_000_000);
+    try {
+      await db.exec(BILLING_MIGRATION_SQL);
+      const ledger = createEntitlementLedger(db, { now: () => clock.now() });
+      const base = { planKey: "pro", productKey: "coolstead", provider: "stripe", subjectId: "user_9" } as const;
+      const renewedAt = clock.now() - 60_000;
+      const refundedAt = clock.now() - 30_000;
+
+      // The refund arrives first; the older renewal is delivered afterwards.
+      assert.equal(await ledger.upsertEntitlement({ ...base, eventAt: refundedAt, status: "revoked" }), true);
+      assert.equal(
+        await ledger.upsertEntitlement({
+          ...base,
+          eventAt: renewedAt,
+          expiresAt: clock.now() + 86_400_000,
+          status: "active",
+        }),
+        false,
+      );
+      assert.equal(await ledger.hasEntitlement("user_9", "coolstead"), false);
+
+      // A retry of the same event (equal timestamp) is idempotent; a genuinely newer event applies.
+      assert.equal(await ledger.upsertEntitlement({ ...base, eventAt: refundedAt, status: "revoked" }), true);
+      const resubscribedAt = clock.now();
+      assert.equal(await ledger.upsertEntitlement({ ...base, eventAt: resubscribedAt, status: "active" }), true);
+      const [record] = await ledger.getActiveEntitlements("user_9");
+      assert.equal(record?.status, "active");
+      assert.equal(record?.eventAt, resubscribedAt);
+
+      await assert.rejects(ledger.upsertEntitlement({ ...base, eventAt: Number.NaN, status: "active" }), RangeError);
+      await assert.rejects(ledger.upsertEntitlement({ ...base, eventAt: 1.5, status: "active" }), RangeError);
     } finally {
       db.close();
     }
