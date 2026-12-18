@@ -46,6 +46,11 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
 });
 
 test("navigates docs routes, switches themes, and passes axe-core without overflow", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(`${page.url()}: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => consoleErrors.push(`${page.url()}: ${error.message}`));
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
 
   const packageRoutes = edgePackages.map(({ slug }) => `/packages/${slug}/`);
@@ -68,6 +73,7 @@ test("navigates docs routes, switches themes, and passes axe-core without overfl
 
   const darkResults = await new AxeBuilder({ page }).analyze();
   expect(darkResults.violations).toEqual([]);
+  expect(consoleErrors, "Script errors while browsing the docs").toEqual([]);
 });
 
 test("opens each package guide from the package index", async ({ page }) => {
