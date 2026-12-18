@@ -11,14 +11,14 @@ const year = new Date().getFullYear();
 <footer class="site-footer" data-lumen-preset="default" data-lumen-scheme="dark">
   <div class="site-footer-inner">
     <div>
-      <a href="/">
+      <a class="footer-brand" href="/">
         <BrandWordmark />
       </a>
-      <p style="margin: 0.9rem 0 1.25rem; max-width: 44ch; color: hsl(214 22% 84%); font-size: 0.94rem;">
+      <p class="footer-summary">
         Shared Cloudflare Workers and Hono policy primitives. Every application keeps its own D1 database, R2 buckets,
         signing secrets, and deployment.
       </p>
-      <div class="install-box" style="background: hsl(217 34% 14%); border-color: hsl(215 20% 26%); color: hsl(44 26% 94%);">
+      <div class="install-box footer-install">
         <code>{installCommand}</code>
         <CopyButton
           size="icon"

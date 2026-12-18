@@ -35,7 +35,18 @@ const app = new Hono<{ Bindings: { DB: D1Database; RATE_LIMIT_SECRET: string } }
 app.use("*", securityHeaders());
 app.use("*", strictCors({ allowedOrigins: ["https://app.example.com"], credentials: true }));
 app.onError(createErrorHandler());
-app.get("/health", createHealthRoute({ service: "api", version: "1.0.0" }));`,
+app.get("/health", createHealthRoute({ service: "api", version: "1.0.0" }));
+
+// Apply RATE_LIMIT_MIGRATION_SQL to D1 once, then limit sensitive routes.
+app.use("/contact", (c, next) =>
+  createRateLimitMiddleware({
+    hmacSecret: c.env.RATE_LIMIT_SECRET,
+    limit: 5,
+    scope: "contact",
+    store: createD1RateLimitStore(c.env.DB),
+    windowSeconds: 60,
+  })(c, next),
+);`,
     label: "Worker",
     language: "typescript",
     value: "worker",
@@ -52,6 +63,7 @@ await verifyStripeWebhook({
 const ledger = createEntitlementLedger(env.DB);
 if (await ledger.recordWebhookEventOnce("stripe", event.id, event.type)) {
   await ledger.upsertEntitlement({
+    eventAt: event.created * 1000,
     planKey: "pro",
     productKey: "coolstead",
     provider: "stripe",
@@ -175,7 +187,7 @@ if (await ledger.recordWebhookEventOnce("stripe", event.id, event.type)) {
       </article>
       <article class="boundary-card">
         <h3>Constant-time webhooks</h3>
-        <p>Stripe, Paddle, and Lemon Squeezy verifiers check replay windows and compare digests in constant time.</p>
+        <p>Stripe, Paddle, and Lemon Squeezy digests are compared in constant time, with replay windows where the provider signs a timestamp.</p>
       </article>
       <article class="boundary-card">
         <h3>Real SQLite D1 tests</h3>

@@ -21,7 +21,8 @@ export default defineConfig({
   webServer: {
     command: "node scripts/serve-static.mjs",
     env: { PORT: port },
-    reuseExistingServer: !process.env.CI,
+    // Other local projects use nearby ports; never test whatever else happens to be listening.
+    reuseExistingServer: false,
     timeout: 120_000,
     url: baseURL,
   },

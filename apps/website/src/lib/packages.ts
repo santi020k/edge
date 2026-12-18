@@ -72,15 +72,16 @@ export const edgePackages: readonly EdgePackageSummary[] = [
   },
   {
     exports: [
-      "decodeCompactJws",
       "verifyAppStoreSignedTransaction",
+      "verifyAppleSignedJws",
+      "decodeCompactJws",
       "createApnsTokenGenerator",
       "sendApnsNotification",
     ],
     name: "@santi020k/edge-apple",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "StoreKit 2 ES256 JWS transaction verification plus pure Web Crypto ES256 APNs JWT signing and dead-token outcome classification.",
+      "StoreKit 2 JWS verification with Apple x5c chain validation, plus pure Web Crypto ES256 APNs JWT signing and dead-token outcome classification.",
     tag: "Apple",
   },
   {

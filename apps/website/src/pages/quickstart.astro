@@ -37,6 +37,7 @@ await verifyPaddleWebhook({
 const ledger = createEntitlementLedger(env.DB);
 if (await ledger.recordWebhookEventOnce("paddle", event.event_id, event.event_type)) {
   await ledger.upsertEntitlement({
+    eventAt: Date.parse(event.occurred_at),
     externalRef: event.data.id,
     planKey: "pro-lifetime",
     productKey: "doppel",

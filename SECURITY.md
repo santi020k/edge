@@ -12,9 +12,10 @@ All seven `@santi020k/edge-*` packages share one fixed version number. Santiago 
 ## Security guarantees
 
 - Rate-limit stores hash client identifiers with an application-owned HMAC secret; raw IP addresses are never stored.
-- Webhook verifiers (Stripe, Paddle, Lemon Squeezy) enforce constant-time signature comparison and replay timestamp windows.
+- Webhook verifiers (Stripe, Paddle, Lemon Squeezy) use constant-time signature comparison. Stripe and Paddle also enforce a replay timestamp window; Lemon Squeezy does not sign a timestamp, so consumers must deduplicate deliveries with `recordWebhookEventOnce`.
 - Environment preflight and structured loggers redact credentials and never emit secret values.
-- R2 upload helpers enforce MIME and magic-byte validation, block path traversal, and default protected reads to `Cache-Control: no-store`.
+- R2 upload helpers enforce MIME and magic-byte validation, `buildScopedObjectKey` rejects path traversal, and protected reads default to `Cache-Control: no-store`. `serveProtectedObject` serves the key it is given, so build keys with `buildScopedObjectKey` or an equivalent application check.
+- `@santi020k/edge-apple` validates StoreKit JWS `x5c` chains to a pinned Apple Root CA - G3 fingerprint, including Apple's marker extensions and certificate validity at the signing time, before verifying the ES256 signature. It does not check OCSP revocation.
 - Runtime packages depend exclusively on Web Standard Crypto APIs (`crypto.subtle`).
 
 ## Reporting a vulnerability
