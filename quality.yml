@@ -32,6 +32,8 @@ tasks:
     name: Pawl lint and formatting (Biome)
     command: pnpm
     args: [--silent, exec, pawl, check, --ci, --format, json]
+    # Workspace package imports resolve against packages/*/dist built during repository verification.
+    depends_on: [repository-check]
     required: true
     parser: pawl-json
   astro-doctor:
