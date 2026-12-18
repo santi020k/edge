@@ -150,7 +150,7 @@
       }
     },
     {
-      "includes": ["apps/website/**/*.astro"],
+      "includes": ["apps/website/**/*.astro", "apps/website/src/content.config.ts"],
       "linter": {
         "rules": {
           "correctness": {

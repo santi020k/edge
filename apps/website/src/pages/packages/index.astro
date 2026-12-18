@@ -1,7 +1,7 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
-import { edgePackages, packageVersion } from "../lib/packages";
-import { packagesPage, packagesStructuredData } from "../lib/seo";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { edgePackages, packageVersion } from "../../lib/packages";
+import { packagesPage, packagesStructuredData } from "../../lib/seo";
 ---
 
 <BaseLayout page={packagesPage} structuredData={packagesStructuredData}>
@@ -10,7 +10,8 @@ import { packagesPage, packagesStructuredData } from "../lib/seo";
     <h1>Packages</h1>
     <p>
       All seven packages release under one synchronized version number. Runtime packages depend solely on Web Standard
-      APIs so they execute identically inside Cloudflare <code>workerd</code> and Node.js 22+.
+      APIs so they execute identically inside Cloudflare <code>workerd</code> and Node.js 22+. Open a package for its
+      full usage guide, configuration, and documented limits.
     </p>
   </div>
 
@@ -18,7 +19,7 @@ import { packagesPage, packagesStructuredData } from "../lib/seo";
     {edgePackages.map((pkg) => (
       <article class="package-card">
         <div class="package-card-head">
-          <span class="package-name">{pkg.name}</span>
+          <a class="package-name package-link" href={`/packages/${pkg.slug}/`}>{pkg.name}</a>
           <span class="package-tag">{pkg.tag}</span>
         </div>
         <p class="package-summary">{pkg.summary}</p>

@@ -1,5 +1,6 @@
 import { composeJsonLd, defineSchema, webPageSchema, webSiteSchema } from "@santi020k/og/schema";
 import { defineSite } from "@santi020k/og/site";
+import { type EdgePackageSummary, edgePackages, packageVersion } from "./packages.ts";
 
 export const siteName = "Edge by santi020k";
 const siteUrl = "https://edge.santi020k.com";
@@ -8,7 +9,7 @@ export const repositoryUrl = "https://github.com/santi020k/edge";
 const homeDescription =
   "Shared Cloudflare Workers, Hono, D1, R2, Apple, and billing policy primitives where every application owns its own state.";
 const quickstartDescription =
-  "Wire typed environment preflight, HMAC rate limits, error envelopes, and D1 billing entitlements into a Hono Cloudflare Worker.";
+  "Build a Hono Cloudflare Worker with environment preflight, a schema-aware health route, HMAC rate limits, verified webhooks, and migration-backed tests.";
 const packagesDescription =
   "Seven focused ESM packages covering Cloudflare Workers core middleware, abuse guards, email, R2 media, Apple JWS/APNs, billing, and SQLite-backed D1 testing.";
 const boundariesDescription =
@@ -88,6 +89,32 @@ export const boundariesPage = edgeSite.page({
   title: "Security boundaries",
 });
 
+const packagePages = new Map(
+  edgePackages.map((pkg) => [
+    pkg.slug,
+    edgeSite.page({
+      description: pkg.description,
+      image: {
+        alt: `${pkg.name} — ${pkg.tag.toLowerCase()} package for Cloudflare Workers`,
+        height: 630,
+        output: `package-${pkg.slug}.webp`,
+        width: 1200,
+      },
+      pathname: `/packages/${pkg.slug}/`,
+      schemaTypes: ["WebPage", "SoftwareSourceCode"],
+      title: pkg.name,
+    }),
+  ]),
+);
+
+export function packagePage(pkg: EdgePackageSummary) {
+  const page = packagePages.get(pkg.slug);
+  if (!page) {
+    throw new Error(`No page metadata for ${pkg.name}`);
+  }
+  return page;
+}
+
 export const notFoundPage = edgeSite.page({
   description: "The requested Edge documentation page could not be found.",
   pathname: "/404.html",
@@ -159,3 +186,30 @@ export const boundariesStructuredData = composeJsonLd(
   }),
   author,
 );
+
+export function packageStructuredData(pkg: EdgePackageSummary) {
+  const url = `${siteUrl}/packages/${pkg.slug}/`;
+  return composeJsonLd(
+    webPageSchema({
+      description: pkg.description,
+      id: `${url}#webpage`,
+      inLanguage: "en",
+      name: pkg.name,
+      url,
+    }),
+    defineSchema({
+      "@id": `${url}#software`,
+      "@type": "SoftwareSourceCode",
+      author,
+      codeRepository: `${repositoryUrl}/tree/main/packages/${pkg.slug}`,
+      description: pkg.description,
+      license: `${repositoryUrl}/blob/main/LICENSE`,
+      name: pkg.name,
+      programmingLanguage: "TypeScript",
+      runtimePlatform: pkg.runtime === "Node 22+ test runtime" ? "Node.js" : "Cloudflare Workers",
+      sameAs: [`https://www.npmjs.com/package/${pkg.name}`],
+      url,
+      version: packageVersion,
+    }),
+  );
+}

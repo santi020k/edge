@@ -1,0 +1,102 @@
+---
+import { getEntry, render } from "astro:content";
+import { Breadcrumb, Icon } from "@santi020k/lumen-astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { type EdgePackageSummary, edgePackages, packageVersion } from "../../lib/packages";
+import { packagePage, packageStructuredData, repositoryUrl } from "../../lib/seo";
+
+export function getStaticPaths() {
+  return edgePackages.map((entry) => ({ params: { slug: entry.slug }, props: { pkg: entry } }));
+}
+
+interface Props {
+  pkg: EdgePackageSummary;
+}
+
+const { pkg } = Astro.props;
+const readme = await getEntry("packageDocs", pkg.slug);
+if (!readme) {
+  throw new Error(`Missing README for ${pkg.name}`);
+}
+
+const { Content, headings } = await render(readme);
+const outline = headings.filter(({ depth }) => depth === 2 || depth === 3);
+const position = edgePackages.findIndex(({ slug }) => slug === pkg.slug);
+const previous = edgePackages[position - 1];
+const next = edgePackages[position + 1];
+const sourceUrl = `${repositoryUrl}/tree/main/packages/${pkg.slug}`;
+---
+
+<BaseLayout page={packagePage(pkg)} structuredData={packageStructuredData(pkg)}>
+  <Breadcrumb
+    class="package-breadcrumb"
+    items={[
+      { href: "/", label: "Edge" },
+      { href: "/packages/", label: "Packages" },
+      { label: pkg.name },
+    ]}
+  />
+
+  <div class="package-doc">
+    <aside class="package-doc-aside">
+      <dl class="package-facts">
+        <div>
+          <dt>Version</dt>
+          <dd>{packageVersion}</dd>
+        </div>
+        <div>
+          <dt>Area</dt>
+          <dd>{pkg.tag}</dd>
+        </div>
+        <div>
+          <dt>Runtime</dt>
+          <dd>{pkg.runtime}</dd>
+        </div>
+      </dl>
+      <ul class="package-links">
+        <li>
+          <a href={sourceUrl}><Icon decorative name="code-xml" size="sm" />Source</a>
+        </li>
+        <li>
+          <a href={`${sourceUrl}/CHANGELOG.md`}><Icon decorative name="rotate-ccw-clock" size="sm" />Changelog</a>
+        </li>
+        <li>
+          <a href={`https://www.npmjs.com/package/${pkg.name}`}><Icon decorative name="package" size="sm" />npm</a>
+        </li>
+      </ul>
+      {outline.length > 0 && (
+        <nav class="package-outline" aria-label="On this page">
+          <p class="eyebrow">On this page</p>
+          <ul>
+            {outline.map(({ depth, slug, text }) => (
+              <li data-depth={depth}>
+                <a href={`#${slug}`}>{text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </aside>
+
+    <article class="docs-prose package-readme">
+      <Content />
+    </article>
+  </div>
+
+  <nav class="package-pager" aria-label="More packages">
+    {previous ? (
+      <a href={`/packages/${previous.slug}/`} rel="prev">
+        <span>Previous</span>
+        {previous.name}
+      </a>
+    ) : (
+      <span />
+    )}
+    {next && (
+      <a href={`/packages/${next.slug}/`} rel="next" class="package-pager-next">
+        <span>Next</span>
+        {next.name}
+      </a>
+    )}
+  </nav>
+</BaseLayout>

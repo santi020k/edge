@@ -1,54 +1,173 @@
 ---
 import { CodeTabs } from "@santi020k/lumen-astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { packageVersion } from "../lib/packages";
 import { quickstartPage, quickstartStructuredData } from "../lib/seo";
+
+const installItems = [
+  {
+    code: `pnpm add @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion} hono zod
+pnpm add -D @santi020k/edge-testing@${packageVersion}`,
+    label: "pnpm",
+    language: "shell",
+    value: "pnpm",
+  },
+  {
+    code: `npm install @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion} hono zod
+npm install -D @santi020k/edge-testing@${packageVersion}`,
+    label: "npm",
+    language: "shell",
+    value: "npm",
+  },
+] as const;
 
 const preflightItems = [
   {
     code: `import { z } from "zod";
-import { formatPreflightReport, validateEnv } from "@santi020k/edge-core";
 
-const envSchema = z.object({
-  ALLOWED_ORIGIN: z.string().url(),
+export const envSchema = z.object({
+  APP_ORIGIN: z.url(),
   RATE_LIMIT_SECRET: z.string().min(32),
   STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
-});
-
-const result = validateEnv(envSchema, process.env);
-console.info(formatPreflightReport("my-worker", result));
-if (!result.ok) process.exit(1);`,
-    label: "preflight.ts",
+});`,
+    label: "src/env.ts",
     language: "typescript",
-    value: "preflight",
+    value: "schema",
+  },
+  {
+    code: `# CI, with secrets in the environment
+pnpm exec edge-preflight --schema src/env.ts --service api
+
+# Local Wrangler secrets
+pnpm exec edge-preflight --schema src/env.ts --env-file .dev.vars --ignore-process-env`,
+    label: "Terminal",
+    language: "shell",
+    value: "cli",
+  },
+] as const;
+
+const workerItems = [
+  {
+    code: `import {
+  createD1SchemaProbe,
+  createErrorHandler,
+  createHealthRoute,
+  createLogger,
+  createNotFoundHandler,
+  requestIdMiddleware,
+  requestLogger,
+  securityHeaders,
+  strictCors,
+} from "@santi020k/edge-core";
+import { Hono } from "hono";
+
+export const app = new Hono<{ Bindings: Env }>();
+
+app.use("*", requestLogger({ logger: createLogger({ service: "api" }) }));
+app.use("*", requestIdMiddleware());
+app.use("*", securityHeaders());
+app.use("*", (c, next) => strictCors({ allowedOrigins: [c.env.APP_ORIGIN], credentials: true })(c, next));
+app.onError(createErrorHandler());
+app.notFound(createNotFoundHandler());
+
+app.get(
+  "/health",
+  createHealthRoute({
+    checks: { database: createD1SchemaProbe({ database: (c) => c.env.DB, migration: "0001_rate_limits.sql" }) },
+    service: "api",
+    version: "1.0.0",
+  }),
+);`,
+    label: "src/app.ts",
+    language: "typescript",
+    value: "app",
+  },
+] as const;
+
+const guardItems = [
+  {
+    code: `import { writeFileSync } from "node:fs";
+import { RATE_LIMIT_MIGRATION_SQL } from "@santi020k/edge-guard";
+
+// Run once, then review and commit the file like any other migration.
+writeFileSync("migrations/0001_rate_limits.sql", RATE_LIMIT_MIGRATION_SQL);`,
+    label: "scripts/add-migration.ts",
+    language: "typescript",
+    value: "migration",
+  },
+  {
+    code: `import { createD1RateLimitStore, createRateLimitMiddleware } from "@santi020k/edge-guard";
+
+app.use("/contact", (c, next) =>
+  createRateLimitMiddleware({
+    hmacSecret: c.env.RATE_LIMIT_SECRET,
+    limit: 5,
+    scope: "contact",
+    store: createD1RateLimitStore(c.env.DB),
+    windowSeconds: 60,
+  })(c, next),
+);`,
+    label: "src/app.ts",
+    language: "typescript",
+    value: "middleware",
   },
 ] as const;
 
 const billingItems = [
   {
-    code: `import { BILLING_MIGRATION_SQL, createEntitlementLedger, verifyPaddleWebhook } from "@santi020k/edge-billing";
+    code: `import { createEntitlementLedger, verifyStripeWebhook } from "@santi020k/edge-billing";
 
-// Apply BILLING_MIGRATION_SQL via your app-owned D1 migrations folder.
-await verifyPaddleWebhook({
-  payload: rawBody,
-  secret: env.PADDLE_WEBHOOK_SECRET,
-  signatureHeader: c.req.header("Paddle-Signature") ?? "",
-});
-
-const ledger = createEntitlementLedger(env.DB);
-if (await ledger.recordWebhookEventOnce("paddle", event.event_id, event.event_type)) {
-  await ledger.upsertEntitlement({
-    eventAt: Date.parse(event.occurred_at),
-    externalRef: event.data.id,
-    planKey: "pro-lifetime",
-    productKey: "doppel",
-    provider: "paddle",
-    status: "active",
-    subjectId: event.data.custom_data.userId,
+app.post("/webhooks/stripe", async (c) => {
+  const rawBody = await c.req.text();
+  await verifyStripeWebhook({
+    payload: rawBody,
+    secret: c.env.STRIPE_WEBHOOK_SECRET,
+    signatureHeader: c.req.header("Stripe-Signature") ?? "",
   });
-}`,
-    label: "webhook.ts",
+
+  const event = JSON.parse(rawBody);
+  const ledger = createEntitlementLedger(c.env.DB);
+  if (await ledger.recordWebhookEventOnce("stripe", event.id, event.type)) {
+    await ledger.upsertEntitlement({
+      eventAt: event.created * 1000,
+      externalRef: event.data.object.id,
+      planKey: "pro",
+      productKey: "my-app",
+      provider: "stripe",
+      status: "active",
+      subjectId: event.data.object.metadata.userId,
+    });
+  }
+  return c.body(null, 204);
+});`,
+    label: "src/billing.ts",
     language: "typescript",
     value: "webhook",
+  },
+] as const;
+
+const testItems = [
+  {
+    code: `import assert from "node:assert/strict";
+import { test } from "node:test";
+import { applyD1Migrations, createMockD1Database, readD1Migrations } from "@santi020k/edge-testing";
+import { app } from "../src/app.ts";
+
+test("reports a healthy schema and limits the contact form", async () => {
+  const db = createMockD1Database();
+  await applyD1Migrations(db, await readD1Migrations("migrations"));
+  const env = { APP_ORIGIN: "https://app.example.com", DB: db, RATE_LIMIT_SECRET: "x".repeat(32) };
+
+  assert.equal((await app.request("/health", {}, env)).status, 200);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await app.request("/contact", { method: "POST" }, env);
+  }
+  assert.equal((await app.request("/contact", { method: "POST" }, env)).status, 429);
+  db.close();
+});`,
+    label: "tests/app.test.ts",
+    language: "typescript",
+    value: "test",
   },
 ] as const;
 ---
@@ -58,36 +177,92 @@ if (await ledger.recordWebhookEventOnce("paddle", event.event_id, event.event_ty
     <p class="eyebrow">Guide</p>
     <h1>Cloudflare Workers quickstart</h1>
     <p>
-      Wire Edge packages incrementally into an existing Hono Worker. Every package takes explicit bindings (D1, R2,
-      secrets) so your Worker remains isolated and testable without global singletons.
+      Build a Hono Worker with a checked environment, a health route that knows its schema, rate limits, verified
+      webhooks, and tests that run your real migrations. Every package takes explicit bindings and secrets, so the
+      Worker stays isolated and testable without global singletons.
     </p>
 
-    <h2>1. Validate environment bindings before deploy</h2>
+    <h2>1. Install</h2>
     <p>
-      Use <code>validateEnv</code> and <code>formatPreflightReport</code> in CI and at Worker startup. Reports print
-      only missing or invalid variable names—never secret values.
+      Start with <code>edge-core</code> and <code>edge-guard</code>. Add the other packages when a route needs them;
+      every package shares one version number.
     </p>
     <div data-lumen-preset="default" data-lumen-scheme="dark">
-      <CodeTabs ariaLabel="Environment preflight example" items={preflightItems} theme="lumen" />
+      <CodeTabs
+        ariaLabel="Install commands"
+        codeLabel="Install commands code"
+        items={installItems}
+        storageKey="edge-install-package-manager"
+        theme="lumen"
+        wrap={false}
+      />
     </div>
 
-    <h2>2. Copy additive D1 migrations into your app</h2>
+    <h2>2. Check the environment before every deploy</h2>
     <p>
-      Both <code>RATE_LIMIT_MIGRATION_SQL</code> (from <code>@santi020k/edge-guard</code>) and{" "}
-      <code>BILLING_MIGRATION_SQL</code> (from <code>@santi020k/edge-billing</code>) export plain SQL strings so each
-      application commits and reviews its own Wrangler D1 migrations.
+      Keep the Zod schema in its own module. The <code>edge-preflight</code> CLI checks it against CI secrets or your
+      <code>.dev.vars</code> and exits non-zero when anything is missing or invalid. Its report lists variable names and
+      reasons, never values.
     </p>
-
-    <h2>3. Verify webhooks and record entitlements idempotently</h2>
     <div data-lumen-preset="default" data-lumen-scheme="dark">
-      <CodeTabs ariaLabel="Webhook verification and entitlement ledger example" items={billingItems} theme="lumen" />
+      <CodeTabs ariaLabel="Environment preflight example"
+        codeLabel="Environment preflight code" items={preflightItems} theme="lumen" wrap={false} />
     </div>
 
-    <h2>4. Test with real SQLite in Node 22</h2>
+    <h2>3. Add the shared middleware and a health route</h2>
     <p>
-      Import <code>createMockD1Database</code>, <code>createMockR2Bucket</code>, and <code>createTestClock</code> from{" "}
-      <code>@santi020k/edge-testing</code> to run millisecond-fast SQL integration tests with zero Docker or network
-      calls.
+      <code>requestLogger</code> writes one structured record per request, without query strings.
+      <code>createD1SchemaProbe</code> keeps <code>/health</code> failing until the migration the code expects is
+      applied, which catches a deploy that ran before <code>wrangler d1 migrations apply</code>.
     </p>
+    <div data-lumen-preset="default" data-lumen-scheme="dark">
+      <CodeTabs ariaLabel="Worker setup example"
+        codeLabel="Worker setup code" items={workerItems} theme="lumen" wrap={false} />
+    </div>
+
+    <h2>4. Rate-limit sensitive routes</h2>
+    <p>
+      Packages export their D1 schema as plain SQL, so each application copies it into its own Wrangler migrations
+      folder and reviews it there. Client keys are hashed with your secret, so raw IP addresses are never stored. For
+      hot keys, Durable Objects, KV, or the Rate Limiting binding, see
+      <a href="/packages/edge-guard/#choosing-a-rate-limit-store">choosing a rate-limit store</a>.
+    </p>
+    <div data-lumen-preset="default" data-lumen-scheme="dark">
+      <CodeTabs ariaLabel="Rate limit example"
+        codeLabel="Rate limit code" items={guardItems} theme="lumen" wrap={false} />
+    </div>
+
+    <h2>5. Verify webhooks and record entitlements once</h2>
+    <p>
+      Verification uses the raw body and a constant-time comparison. The ledger skips a webhook it has already recorded
+      and ignores an event older than the entitlement it would change, so retries and out-of-order deliveries are safe.
+      Add <code>BILLING_MIGRATION_SQL</code> to your migrations the same way.
+    </p>
+    <div data-lumen-preset="default" data-lumen-scheme="dark">
+      <CodeTabs
+        ariaLabel="Webhook verification and entitlement ledger example"
+        codeLabel="Webhook and ledger code"
+        items={billingItems}
+        theme="lumen"
+        wrap={false}
+      />
+    </div>
+
+    <h2>6. Test against your real migrations</h2>
+    <p>
+      <code>@santi020k/edge-testing</code> runs D1 on Node's built-in SQLite and applies your <code>migrations</code>
+      folder the way Wrangler does, so tests need no Docker, network, or Cloudflare account. KV, R2, Durable Object,
+      Turnstile, and Resend fixtures cover the rest.
+    </p>
+    <div data-lumen-preset="default" data-lumen-scheme="dark">
+      <CodeTabs ariaLabel="Integration test example"
+        codeLabel="Integration test code" items={testItems} theme="lumen" wrap={false} />
+    </div>
+
+    <h2>Next steps</h2>
+    <ul>
+      <li><a href="/packages/">Package reference</a>: usage, configuration, and limits for every package.</li>
+      <li><a href="/boundaries/">Security boundaries</a>: what applications share through Edge and what they never do.</li>
+    </ul>
   </article>
 </BaseLayout>

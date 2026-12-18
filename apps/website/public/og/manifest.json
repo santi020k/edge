@@ -10,8 +10,8 @@
           "height": 630,
           "output": "home.webp",
           "primary": true,
-          "url": "/og/home.webp?v=e77141d21283",
-          "version": "e77141d21283",
+          "url": "/og/home.webp?v=fde093ece6cf",
+          "version": "fde093ece6cf",
           "width": 1200
         }
       ],
@@ -24,15 +24,15 @@
     },
     "/quickstart/": {
       "alt": "Edge by santi020k — Cloudflare Workers and Hono quickstart",
-      "description": "Wire typed environment preflight, HMAC rate limits, error envelopes, and D1 billing entitlements into a Hono Cloudflare Worker.",
+      "description": "Build a Hono Cloudflare Worker with environment preflight, a schema-aware health route, HMAC rate limits, verified webhooks, and migration-backed tests.",
       "images": [
         {
           "format": "webp",
           "height": 630,
           "output": "quickstart.webp",
           "primary": true,
-          "url": "/og/quickstart.webp?v=d9962967b196",
-          "version": "d9962967b196",
+          "url": "/og/quickstart.webp?v=7be263547469",
+          "version": "7be263547469",
           "width": 1200
         }
       ],
@@ -51,8 +51,8 @@
           "height": 630,
           "output": "packages.webp",
           "primary": true,
-          "url": "/og/packages.webp?v=d877b4caa888",
-          "version": "d877b4caa888",
+          "url": "/og/packages.webp?v=da53fcd477a7",
+          "version": "da53fcd477a7",
           "width": 1200
         }
       ],
@@ -71,8 +71,8 @@
           "height": 630,
           "output": "boundaries.webp",
           "primary": true,
-          "url": "/og/boundaries.webp?v=1d7315574eb5",
-          "version": "1d7315574eb5",
+          "url": "/og/boundaries.webp?v=1a8d31c33272",
+          "version": "1a8d31c33272",
           "width": 1200
         }
       ],
@@ -81,6 +81,153 @@
         "WebPage"
       ],
       "title": "Security boundaries"
+    },
+    "/packages/edge-core/": {
+      "alt": "@santi020k/edge-core — foundation package for Cloudflare Workers",
+      "description": "Zod environment preflight with a deploy CLI, JSON error envelopes, health checks with a D1 schema probe, security headers, and request logs for Workers.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-edge-core.webp",
+          "primary": true,
+          "url": "/og/package-edge-core.webp?v=21985f5bcad1",
+          "version": "21985f5bcad1",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/edge-core/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge-core"
+    },
+    "/packages/edge-guard/": {
+      "alt": "@santi020k/edge-guard — abuse & access package for Cloudflare Workers",
+      "description": "HMAC-hashed rate limits on D1, Durable Objects, KV, or the Rate Limiting binding, Turnstile verification, and Cloudflare Access JWT checks for Hono.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-edge-guard.webp",
+          "primary": true,
+          "url": "/og/package-edge-guard.webp?v=82d1347c4ac3",
+          "version": "82d1347c4ac3",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/edge-guard/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge-guard"
+    },
+    "/packages/edge-email/": {
+      "alt": "@santi020k/edge-email — delivery package for Cloudflare Workers",
+      "description": "Header-injection-safe Resend delivery with idempotency keys, a localhost-only inbox with a browser preview, and accessible EN/ES transactional email.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-edge-email.webp",
+          "primary": true,
+          "url": "/og/package-edge-email.webp?v=e10dc3b0056b",
+          "version": "e10dc3b0056b",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/edge-email/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge-email"
+    },
+    "/packages/edge-r2/": {
+      "alt": "@santi020k/edge-r2 — storage package for Cloudflare Workers",
+      "description": "Private Cloudflare R2 media: magic-byte upload checks, owner-scoped keys, signed tokens, no-store streaming, orphan sweeps, and account deletion.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-edge-r2.webp",
+          "primary": true,
+          "url": "/og/package-edge-r2.webp?v=b2a2b9d0f1e9",
+          "version": "b2a2b9d0f1e9",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/edge-r2/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge-r2"
+    },
+    "/packages/edge-apple/": {
+      "alt": "@santi020k/edge-apple — apple package for Cloudflare Workers",
+      "description": "StoreKit 2 JWS verification with Apple certificate chains, App Store Server API helpers, and Web Crypto ES256 APNs tokens for Cloudflare Workers.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-edge-apple.webp",
+          "primary": true,
+          "url": "/og/package-edge-apple.webp?v=b5cb3b1e7f33",
+          "version": "b5cb3b1e7f33",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/edge-apple/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge-apple"
+    },
+    "/packages/edge-billing/": {
+      "alt": "@santi020k/edge-billing — monetization package for Cloudflare Workers",
+      "description": "Constant-time Stripe, Paddle, and Lemon Squeezy webhook verification with an idempotent D1 webhook log and entitlement ledger.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-edge-billing.webp",
+          "primary": true,
+          "url": "/og/package-edge-billing.webp?v=5795024ec7f8",
+          "version": "5795024ec7f8",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/edge-billing/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge-billing"
+    },
+    "/packages/edge-testing/": {
+      "alt": "@santi020k/edge-testing — testing package for Cloudflare Workers",
+      "description": "Node 22 fixtures for Worker tests: SQLite-backed D1 that applies Wrangler migrations, R2, KV, Durable Object state, provider mocks, and a clock.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-edge-testing.webp",
+          "primary": true,
+          "url": "/og/package-edge-testing.webp?v=9e5fc6f15dc6",
+          "version": "9e5fc6f15dc6",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/edge-testing/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge-testing"
     }
   },
   "version": 1

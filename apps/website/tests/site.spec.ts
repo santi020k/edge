@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import routeManifest from "../public/og/manifest.json" with { type: "json" };
-import { packageVersion } from "../src/lib/packages";
+import { edgePackages, packageVersion } from "../src/lib/packages";
 
 const toggleTheme = async (page: Page) => {
   const menu = page.getByRole("button", { name: "Menu", exact: true });
@@ -48,7 +48,8 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
 test("navigates docs routes, switches themes, and passes axe-core without overflow", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
 
-  for (const route of ["/", "/quickstart/", "/packages/", "/boundaries/"]) {
+  const packageRoutes = edgePackages.map(({ slug }) => `/packages/${slug}/`);
+  for (const route of ["/", "/quickstart/", "/packages/", "/boundaries/", ...packageRoutes]) {
     await page.goto(route);
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -67,6 +68,37 @@ test("navigates docs routes, switches themes, and passes axe-core without overfl
 
   const darkResults = await new AxeBuilder({ page }).analyze();
   expect(darkResults.violations).toEqual([]);
+});
+
+test("opens each package guide from the package index", async ({ page }) => {
+  await page.goto("/packages/");
+
+  for (const pkg of edgePackages) {
+    await expect(page.getByRole("link", { exact: true, name: pkg.name })).toHaveAttribute(
+      "href",
+      `/packages/${pkg.slug}/`,
+    );
+  }
+
+  await page.getByRole("link", { exact: true, name: "@santi020k/edge-guard" }).click();
+  await expect(page).toHaveURL(/\/packages\/edge-guard\/$/u);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("@santi020k/edge-guard");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://edge.santi020k.com/packages/edge-guard/",
+  );
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Packages");
+  await expect(page.getByRole("heading", { level: 2, name: "Install" })).toBeVisible();
+
+  // The outline is a desktop sidebar; small screens read the guide top to bottom.
+  const outline = page.getByRole("navigation", { name: "On this page" });
+  if (await outline.isVisible()) {
+    await outline.getByRole("link", { name: "Choosing a rate-limit store" }).click();
+    await expect(page).toHaveURL(/#choosing-a-rate-limit-store$/u);
+  }
+
+  await page.getByRole("link", { name: /Next\s*@santi020k\/edge-email/u }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("@santi020k/edge-email");
 });
 
 test("serves branded 404 page with noindex", async ({ page }) => {

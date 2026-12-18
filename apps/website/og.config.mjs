@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
 import { definePresetConfig } from "@santi020k/og/presets";
-import { boundariesPage, edgeSite, homePage, packagesPage, quickstartPage, siteName } from "./src/lib/seo.ts";
+import { edgePackages } from "./src/lib/packages.ts";
+import {
+  boundariesPage,
+  edgeSite,
+  homePage,
+  packagePage,
+  packagesPage,
+  quickstartPage,
+  siteName,
+} from "./src/lib/seo.ts";
 
 // Every package shares one version, so the badge follows the released one.
 const packageManifest = "../../packages/edge-core/package.json";
@@ -8,7 +17,7 @@ const { version } = JSON.parse(readFileSync(new URL(packageManifest, import.meta
 
 export default definePresetConfig({
   cache: {
-    sources: ["og.config.mjs", packageManifest, "public/favicon.svg", "src/lib/seo.ts"],
+    sources: ["og.config.mjs", packageManifest, "public/favicon.svg", "src/lib/packages.ts", "src/lib/seo.ts"],
   },
   cards: [
     edgeSite.card(homePage, {
@@ -29,6 +38,11 @@ export default definePresetConfig({
     edgeSite.card(boundariesPage, {
       data: ({ description, title }) => ({ badge: "Security model", description, title, variant: "docs" }),
     }),
+    ...edgePackages.map((pkg) =>
+      edgeSite.card(packagePage(pkg), {
+        data: ({ description, title }) => ({ badge: pkg.tag, description, title, variant: "docs" }),
+      }),
+    ),
   ],
   clean: true,
   outputDirectory: "public/og",
