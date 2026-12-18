@@ -1,0 +1,54 @@
+# Spelling policy for Tilde.
+languages = ["en"]
+require-accents = false
+min-word-length = 4
+words = [
+    "apns",
+    "astro",
+    "attw",
+    "cloudflareaccess",
+    "commitprompt",
+    "coolstead",
+    "d1",
+    "doppel",
+    "hono",
+    "hsts",
+    "infisical",
+    "jwks",
+    "knip",
+    "lemonsqueezy",
+    "liveactivity",
+    "lumen",
+    "nosniff",
+    "observatory",
+    "pkcs8",
+    "postlens",
+    "preheader",
+    "publint",
+    "remoteip",
+    "rolldown",
+    "sameorigin",
+    "santi",
+    "santi020k",
+    "squeezy",
+    "storekit",
+    "turnstile",
+    "upsert",
+    "whsec",
+    "workerd",
+    "wrangler",
+    # Spanish transactional email footer
+    "correo",
+    "enviado",
+    "esperabas",
+    "ignorarlo",
+    "puedes",
+]
+
+[files]
+exclude = [
+    "pnpm-lock.yaml",
+    "**/*.svg",
+    "apps/website/public/og/**",
+]
+hidden = true

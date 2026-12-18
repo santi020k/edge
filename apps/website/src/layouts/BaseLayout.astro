@@ -1,0 +1,73 @@
+---
+import "@santi020k/lumen-astro/styles.css";
+import "../styles/global.css";
+
+import { BackToTop, Icon, SkipLink } from "@santi020k/lumen-astro";
+import UIPrimitives from "@santi020k/lumen-astro/runtime";
+import MetadataHead from "@santi020k/og/astro/head";
+import type { PageMetadata } from "@santi020k/og/metadata";
+import { type JsonLdDocument, serializeJsonLd } from "@santi020k/og/schema";
+import routeManifest from "../../public/og/manifest.json";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import { edgeSite, siteName } from "../lib/seo";
+
+interface Props {
+  page: PageMetadata;
+  structuredData?: JsonLdDocument;
+}
+
+const { page, structuredData } = Astro.props;
+const normalize = (value: string) => value.replace(/\/$/u, "") || "/";
+const generatedImage = Object.values(routeManifest.routes)
+  .find((route) => normalize(route.pathname) === normalize(page.pathname))
+  ?.images.find((image) => image.primary);
+
+const metadataPage =
+  generatedImage?.url && page.image
+    ? { ...page, image: { ...page.image, url: new URL(generatedImage.url, edgeSite.options.siteUrl).href } }
+    : page;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      let theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        const storedTheme = localStorage.getItem("edge-theme");
+        if (storedTheme === "light" || storedTheme === "dark") theme = storedTheme;
+      } catch {
+        // Keep system preference when storage is unavailable.
+      }
+      document.documentElement.dataset.theme = theme;
+    </script>
+    <MetadataHead page={metadataPage} site={edgeSite.options} noindexPolicy="minimal" />
+    <meta name="application-name" content={siteName} />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e141f" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link rel="mask-icon" href="/mask-icon.svg" color="#11223a" />
+    <link rel="manifest" href="/site.webmanifest" />
+    {structuredData && <script type="application/ld+json" set:html={serializeJsonLd(structuredData)} />}
+  </head>
+  <body>
+    <SkipLink href="#main-content">Skip to content</SkipLink>
+    <UIPrimitives />
+    <div class="site-shell">
+      <SiteHeader />
+      <main id="main-content" class="site-main" tabindex="-1">
+        <slot />
+      </main>
+      <SiteFooter />
+    </div>
+    <BackToTop focusTarget="#main-content" revealAfter={640}>
+      <Icon decorative name="arrow-up" size="sm" />
+      Back to top
+    </BackToTop>
+  </body>
+</html>

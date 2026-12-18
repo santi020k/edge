@@ -1,0 +1,22 @@
+{
+  "name": "Edge by santi020k",
+  "short_name": "Edge",
+  "description": "Shared Cloudflare Workers and Hono policy primitives with application-owned state.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#11223a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/maskable-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

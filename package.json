@@ -1,0 +1,62 @@
+{
+  "name": "@santi020k/edge-root",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reusable Cloudflare Workers, Hono, D1, R2, Apple, and billing policy primitives for Santiago-owned applications.",
+  "license": "MIT",
+  "author": {
+    "name": "Santiago Molina",
+    "url": "https://santi020k.com"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --recursive --if-present run build",
+    "check": "pnpm run verify",
+    "check:package": "pnpm --filter './packages/*' --if-present run check:package",
+    "check:security": "pnpm audit --audit-level low",
+    "check:seo": "pnpm --filter @santi020k/edge-website run check:og && pnpm --filter @santi020k/edge-website run audit:seo",
+    "commit": "commitprompt",
+    "dev": "pnpm --filter @santi020k/edge-website run dev",
+    "dev:website": "pnpm --filter @santi020k/edge-website run dev",
+    "format": "pawl fix",
+    "hooks:install": "quality hooks install",
+    "lint": "pnpm run lint:code && pnpm run lint:astro && pnpm run lint:spell && pnpm run lint:unused",
+    "lint:astro": "pnpm --filter @santi020k/edge-website run doctor",
+    "lint:code": "pawl check",
+    "lint:spell": "tilde check --cache",
+    "lint:unused": "knip",
+    "pre-commit": "lint-staged --hide-unstaged",
+    "pre-push": "pnpm run verify",
+    "release:pack": "pnpm --filter './packages/*' pack --dry-run",
+    "release:version": "quality release version",
+    "test": "pnpm --recursive --if-present run test",
+    "test:e2e": "pnpm --filter @santi020k/edge-website run test:e2e",
+    "test:e2e:built": "pnpm --filter @santi020k/edge-website run test:e2e:built",
+    "typecheck": "pnpm --recursive --if-present run typecheck",
+    "verify": "pnpm --filter './packages/*' run build && pnpm run lint && pnpm --filter './apps/*' --if-present run build && pnpm run check:seo && pnpm run typecheck && pnpm run test && pnpm run test:e2e:built && pnpm run check:package && pnpm run check:security"
+  },
+  "lint-staged": {
+    "*.{astro,css,html,js,json,jsonc,md,mjs,ts,yaml,yml}": [
+      "pawl fix",
+      "pawl check"
+    ],
+    "*": [
+      "tilde check"
+    ]
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@commitlint/config-conventional": "catalog:",
+    "@santi020k/commitprompt": "catalog:",
+    "@santi020k/pawl": "catalog:",
+    "@santi020k/pawl-policy": "catalog:",
+    "@santi020k/tilde": "catalog:",
+    "knip": "catalog:",
+    "lint-staged": "catalog:",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "generatorVersion": "2.0.1",
+  "routes": {
+    "/": {
+      "alt": "Edge by santi020k — shared edge policy with application-owned state",
+      "description": "Shared Cloudflare Workers, Hono, D1, R2, Apple, and billing policy primitives where every application owns its own state.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "home.webp",
+          "primary": true,
+          "url": "/og/home.webp?v=4f3d75a50403",
+          "version": "4f3d75a50403",
+          "width": 1200
+        }
+      ],
+      "pathname": "/",
+      "schemaTypes": [
+        "WebSite",
+        "SoftwareSourceCode"
+      ],
+      "title": "Shared edge policy for Cloudflare Workers"
+    },
+    "/quickstart/": {
+      "alt": "Edge by santi020k — Cloudflare Workers and Hono quickstart",
+      "description": "Wire typed environment preflight, HMAC rate limits, error envelopes, and D1 billing entitlements into a Hono Cloudflare Worker.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "quickstart.webp",
+          "primary": true,
+          "url": "/og/quickstart.webp?v=a9f5602953c7",
+          "version": "a9f5602953c7",
+          "width": 1200
+        }
+      ],
+      "pathname": "/quickstart/",
+      "schemaTypes": [
+        "WebPage"
+      ],
+      "title": "Quickstart"
+    },
+    "/packages/": {
+      "alt": "Edge by santi020k — seven modular edge packages",
+      "description": "Seven focused ESM packages covering Cloudflare Workers core middleware, abuse guards, email, R2 media, Apple JWS/APNs, billing, and SQLite-backed D1 testing.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "packages.webp",
+          "primary": true,
+          "url": "/og/packages.webp?v=5e9b9c2153a1",
+          "version": "5e9b9c2153a1",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/",
+      "schemaTypes": [
+        "WebPage"
+      ],
+      "title": "Packages"
+    },
+    "/boundaries/": {
+      "alt": "Edge by santi020k — security boundaries and isolated state",
+      "description": "Security boundaries, HMAC identifier hashing, constant-time webhook checks, and additive D1 migrations for isolated Worker deployments.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "boundaries.webp",
+          "primary": true,
+          "url": "/og/boundaries.webp?v=af8181e2b6c1",
+          "version": "af8181e2b6c1",
+          "width": 1200
+        }
+      ],
+      "pathname": "/boundaries/",
+      "schemaTypes": [
+        "WebPage"
+      ],
+      "title": "Security boundaries"
+    }
+  },
+  "version": 1
+}

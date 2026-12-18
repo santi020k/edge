@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-test/
+.astro/
+.og-cache.json
+.quality/
+.tilde-cache*
+.wrangler/
+playwright-report/
+test-results/
+quality.sarif
+*.tsbuildinfo
+.DS_Store
+.pawl/backups/

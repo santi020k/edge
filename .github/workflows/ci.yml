@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository:
+    name: Repository verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Set up Quality
+        uses: ./.github/actions/setup-quality
+      - name: Check the santi020k tool stack
+        run: quality stack check
+      - run: pnpm --filter @santi020k/edge-website exec playwright install --with-deps chromium
+      - name: Install actionlint
+        # tilde: ignore rhysd
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Run Quality
+        uses: santi020k/quality@c3a3c411e08ff7610af1a2b8974611afa66183a3 # v4.0.1
+        with:
+          version: v4.0.1
+          changed-only: false
+          fail-level: warning
+          report-level: warning
+      - name: Upload Quality SARIF
+        if: ${{ always() && github.event.repository.visibility == 'public' && hashFiles('quality.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: quality.sarif
+      - name: Upload browser failures
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-failures
+          path: |
+            apps/website/playwright-report
+            apps/website/test-results
+          if-no-files-found: ignore
+          retention-days: 7

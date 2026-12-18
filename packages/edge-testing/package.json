@@ -1,0 +1,52 @@
+{
+  "name": "@santi020k/edge-testing",
+  "version": "0.1.0",
+  "description": "Deterministic test doubles for Cloudflare D1 (backed by node:sqlite), R2 buckets, fetch, and clocks.",
+  "homepage": "https://edge.santi020k.com",
+  "bugs": {
+    "url": "https://github.com/santi020k/edge/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/santi020k/edge.git",
+    "directory": "packages/edge-testing"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Santiago Molina",
+    "url": "https://santi020k.com"
+  },
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check:package": "publint . --strict && attw --pack . --profile esm-only",
+    "clean": "rm -rf dist dist-test",
+    "test": "tsc -p tsconfig.test.json --outDir dist-test && node --test dist-test/tests/*.test.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@types/node": "catalog:",
+    "publint": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

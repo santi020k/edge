@@ -1,0 +1,11 @@
+// Written by pawl for the "hono" guard. Run "pawl sync" to update it; do not edit it.
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+  `$context.header($name, $value)` as $match where {
+    $name <: r"^['\"]Access-Control-Allow-Origin['\"]$",
+    $value <: r"^['\"]\*['\"]$",
+    register_diagnostic(span = $match, message = "Use the cors() middleware from 'hono/cors' with an explicit origin, not a hand-written wildcard header.", severity = "error")
+  }
+}

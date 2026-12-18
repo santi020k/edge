@@ -1,0 +1,186 @@
+---
+import { ButtonLink, CodeTabs } from "@santi020k/lumen-astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { edgePackages, packageVersion } from "../lib/packages";
+import { homePage, homeStructuredData } from "../lib/seo";
+
+const installTargets = [
+  {
+    code: `pnpm add @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion} hono`,
+    label: "pnpm",
+    language: "shell",
+    value: "pnpm",
+  },
+  {
+    code: `npm install @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion} hono`,
+    label: "npm",
+    language: "shell",
+    value: "npm",
+  },
+  {
+    code: `yarn add @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion} hono`,
+    label: "Yarn",
+    language: "shell",
+    value: "yarn",
+  },
+] as const;
+
+const workerExamples = [
+  {
+    code: `import { Hono } from "hono";
+import { createErrorHandler, createHealthRoute, securityHeaders, strictCors } from "@santi020k/edge-core";
+import { createD1RateLimitStore, createRateLimitMiddleware } from "@santi020k/edge-guard";
+
+const app = new Hono<{ Bindings: { DB: D1Database; RATE_LIMIT_SECRET: string } }>();
+app.use("*", securityHeaders());
+app.use("*", strictCors({ allowedOrigins: ["https://app.example.com"], credentials: true }));
+app.onError(createErrorHandler());
+app.get("/health", createHealthRoute({ service: "api", version: "1.0.0" }));`,
+    label: "Worker",
+    language: "typescript",
+    value: "worker",
+  },
+  {
+    code: `import { BILLING_MIGRATION_SQL, createEntitlementLedger, verifyStripeWebhook } from "@santi020k/edge-billing";
+
+await verifyStripeWebhook({
+  payload: rawBody,
+  secret: env.STRIPE_WEBHOOK_SECRET,
+  signatureHeader: c.req.header("Stripe-Signature") ?? "",
+});
+
+const ledger = createEntitlementLedger(env.DB);
+if (await ledger.recordWebhookEventOnce("stripe", event.id, event.type)) {
+  await ledger.upsertEntitlement({
+    planKey: "pro",
+    productKey: "coolstead",
+    provider: "stripe",
+    status: "active",
+    subjectId: customerId,
+  });
+}`,
+    label: "Billing D1",
+    language: "typescript",
+    value: "billing",
+  },
+] as const;
+---
+
+<BaseLayout page={homePage} structuredData={homeStructuredData}>
+  <section class="hero" aria-labelledby="hero-heading">
+    <div>
+      <p class="eyebrow">Cloudflare Workers · Hono · D1 · R2</p>
+      <h1 id="hero-heading">Shared edge policy. Application-owned state.</h1>
+      <p class="hero-lead">
+        Seven small Web-Standard packages for Cloudflare Workers and Hono: env preflight, error envelopes, HMAC-hashed
+        D1 rate limits, Turnstile, Resend email, protected R2 uploads, Apple JWS/APNs, and billing entitlements.
+      </p>
+      <div class="hero-actions">
+        <ButtonLink href="/quickstart/" variant="primary">Read quickstart</ButtonLink>
+        <ButtonLink href="/packages/" variant="outline">Browse 7 packages</ButtonLink>
+      </div>
+      <div class="hero-meta">
+        <span>v{packageVersion}</span>
+        <span>MIT License</span>
+        <span>Zero Node-only runtime deps</span>
+      </div>
+    </div>
+
+    <aside class="diagram-panel" aria-label="Edge isolation architecture">
+      <p class="diagram-title">Architecture boundary</p>
+      <div class="diagram-grid">
+        <div class="diagram-box">
+          <strong>Shared Edge Policy</strong>
+          <span>Core middleware, HMAC limits, webhook verifiers, R2 &amp; Apple helpers</span>
+        </div>
+        <div class="diagram-box">
+          <strong>Web Standard Crypto</strong>
+          <span>Pure <code>crypto.subtle</code> running identically in workerd &amp; Node 22</span>
+        </div>
+      </div>
+      <div class="diagram-divider">Strict boundary · No shared secrets or databases</div>
+      <div class="diagram-grid">
+        <div class="diagram-box">
+          <strong>App A Worker</strong>
+          <span>Own D1 tables, R2 bucket, Turnstile &amp; Stripe secrets</span>
+        </div>
+        <div class="diagram-box">
+          <strong>App B Worker</strong>
+          <span>Own D1 tables, APNs key, Paddle webhook &amp; routes</span>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="section" id="packages" aria-labelledby="packages-heading">
+    <p class="eyebrow">Modular suite</p>
+    <h2 id="packages-heading" class="section-heading">Seven focused packages, one fixed version</h2>
+    <p class="section-intro">
+      Adopt only the boundaries a Worker needs. Every runtime package has zero hidden globals and ships strict ESM types
+      verified with <code>publint</code> and <code>attw</code>.
+    </p>
+    <div class="package-grid">
+      {edgePackages.map((pkg) => (
+        <article class="package-card">
+          <div class="package-card-head">
+            <span class="package-name">{pkg.name}</span>
+            <span class="package-tag">{pkg.tag}</span>
+          </div>
+          <p class="package-summary">{pkg.summary}</p>
+          <div class="package-exports" aria-label={`Exports from ${pkg.name}`}>
+            {pkg.exports.slice(0, 4).map((item) => (
+              <span class="export-pill">{item}</span>
+            ))}
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="section" id="install" aria-labelledby="install-heading">
+    <p class="eyebrow">Install</p>
+    <h2 id="install-heading" class="section-heading">Drop into any Hono Worker in minutes</h2>
+    <p class="section-intro">
+      Designed alongside <code>@santi020k/auth-cloudflare</code>: Auth owns identity and sessions while Edge owns
+      everything around them.
+    </p>
+    <div style="display: grid; gap: 1.25rem;" data-lumen-preset="default" data-lumen-scheme="dark">
+      <CodeTabs
+        ariaLabel="Package installation commands"
+        items={installTargets}
+        storageKey="edge-install-package-manager"
+        theme="lumen"
+        wrap={false}
+      />
+      <CodeTabs
+        ariaLabel="Cloudflare Worker integration examples"
+        items={workerExamples}
+        storageKey="edge-worker-example"
+        theme="lumen"
+      />
+    </div>
+  </section>
+
+  <section class="section" id="security" aria-labelledby="security-heading">
+    <p class="eyebrow">Security defaults</p>
+    <h2 id="security-heading" class="section-heading">Fail-closed policy out of the box</h2>
+    <div class="boundary-grid">
+      <article class="boundary-card">
+        <h3>No raw IP persistence</h3>
+        <p>Rate-limit buckets store HMAC-SHA256 digests derived from an application-owned secret, never raw client IPs.</p>
+      </article>
+      <article class="boundary-card">
+        <h3>Zero secret leaks</h3>
+        <p>Env preflight reports list variable names only, structured logs scrub credentials, and 500 errors hide internal traces.</p>
+      </article>
+      <article class="boundary-card">
+        <h3>Constant-time webhooks</h3>
+        <p>Stripe, Paddle, and Lemon Squeezy verifiers check replay windows and compare digests in constant time.</p>
+      </article>
+      <article class="boundary-card">
+        <h3>Real SQLite D1 tests</h3>
+        <p><code>@santi020k/edge-testing</code> runs your exact D1 SQL against in-memory SQLite via Node 22 <code>node:sqlite</code>.</p>
+      </article>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,56 @@
+{
+  "name": "@santi020k/edge-r2",
+  "version": "0.1.0",
+  "description": "Protected Cloudflare R2 media helpers: magic-byte upload validation, scoped keys, signed tokens, no-store streaming, and orphan cleanup.",
+  "homepage": "https://edge.santi020k.com",
+  "bugs": {
+    "url": "https://github.com/santi020k/edge/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/santi020k/edge.git",
+    "directory": "packages/edge-r2"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Santiago Molina",
+    "url": "https://santi020k.com"
+  },
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check:package": "publint . --strict && attw --pack . --profile esm-only",
+    "clean": "rm -rf dist dist-test",
+    "test": "tsc -p tsconfig.test.json --outDir dist-test && node --test dist-test/tests/*.test.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@santi020k/edge-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@santi020k/edge-testing": "workspace:*",
+    "@types/node": "catalog:",
+    "publint": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

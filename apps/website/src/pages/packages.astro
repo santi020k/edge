@@ -1,0 +1,36 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { edgePackages, packageVersion } from "../lib/packages";
+import { packagesPage, packagesStructuredData } from "../lib/seo";
+---
+
+<BaseLayout page={packagesPage} structuredData={packagesStructuredData}>
+  <div class="docs-prose" style="margin-bottom: 2rem;">
+    <p class="eyebrow">Reference · v{packageVersion}</p>
+    <h1>Packages</h1>
+    <p>
+      All seven packages release under one synchronized version number. Runtime packages depend solely on Web Standard
+      APIs so they execute identically inside Cloudflare <code>workerd</code> and Node.js 22+.
+    </p>
+  </div>
+
+  <div class="package-grid">
+    {edgePackages.map((pkg) => (
+      <article class="package-card">
+        <div class="package-card-head">
+          <span class="package-name">{pkg.name}</span>
+          <span class="package-tag">{pkg.tag}</span>
+        </div>
+        <p class="package-summary">{pkg.summary}</p>
+        <p style="margin: 0; font-size: 0.78rem; font-family: var(--ui-font-mono); color: hsl(var(--ink-muted));">
+          Runtime: {pkg.runtime}
+        </p>
+        <div class="package-exports">
+          {pkg.exports.map((item) => (
+            <span class="export-pill">{item}</span>
+          ))}
+        </div>
+      </article>
+    ))}
+  </div>
+</BaseLayout>

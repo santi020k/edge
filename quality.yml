@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=https://quality.santi020k.com/quality.schema.json
+# tilde: ignore actionlint knip
+version: 1
+output: pretty
+baseline: .quality-baseline.json
+tools:
+  actionlint:
+    enabled: true
+    required: true
+  astro-check:
+    enabled: true
+    check: false
+    required: true
+  knip:
+    enabled: true
+    check: false
+    required: true
+  santi-og:
+    enabled: true
+    check: false
+    required: true
+  tilde:
+    enabled: true
+    check: false
+    required: true
+  eslint:
+    enabled: false
+  prettier:
+    enabled: false
+tasks:
+  pawl:
+    name: Pawl lint and formatting (Biome)
+    command: pnpm
+    args: [--silent, exec, pawl, check, --ci, --format, json]
+    required: true
+    parser: pawl-json
+  astro-doctor:
+    name: Astro Doctor
+    command: pnpm
+    args: [--silent, exec, astro-doctor, --require-files, --format, github, --no-telemetry, --fail-on, warning]
+    working_directory: apps/website
+    required: true
+    extensions: [astro]
+    config_files:
+      - package.json
+      - astro.config.mjs
+      - pnpm-lock.yaml
+    parser: github-annotations
+  repository-check:
+    name: Repository verification
+    command: pnpm
+    args: [run, verify]
+    required: true
+    parser: generic
+  og-audit:
+    name: Website metadata audit
+    command: pnpm
+    args: [--silent, run, audit:seo:json]
+    working_directory: apps/website
+    depends_on: [repository-check]
+    required: true
+    parser: santi-og-json
+release:
+  repository: santi020k/edge
+  workspace:
+    tag: v{version}
+  fixed:
+    - - "@santi020k/edge-core"
+      - "@santi020k/edge-guard"
+      - "@santi020k/edge-email"
+      - "@santi020k/edge-r2"
+      - "@santi020k/edge-apple"
+      - "@santi020k/edge-billing"
+      - "@santi020k/edge-testing"
+  before_publish: []
+deploy:
+  ignore:
+    - "**/*.test.ts"
+    - "**/*.test.mjs"
+    - "**/*.spec.ts"
+    - apps/website/tests
+    - apps/website/playwright.config.ts
+  targets:
+    website:
+      package: "@santi020k/edge-website"
+      inputs:
+        - packages/edge-core/package.json
+        - packages/edge-guard/package.json
+        - packages/edge-billing/package.json
+      build: false
+      steps:
+        - name: Write the deployed revision
+          command: sh
+          args: [-c, 'printf ''{"revision":"%s"}\n'' "$QUALITY_DEPLOY_REVISION" > apps/website/dist/release.json']
+        - name: Deploy to Cloudflare Workers
+          command: pnpm
+          args: [--filter, "@santi020k/edge-website", exec, wrangler, deploy]
+      check:
+        urls:
+          - https://edge.santi020k.com/
+          - https://edge.santi020k.com/quickstart/
+          - https://edge.santi020k.com/packages/
+          - https://edge.santi020k.com/boundaries/
+        revision_url: https://edge.santi020k.com/release.json
+hooks:
+  commit-msg:
+    steps:
+      - name: Validate commit message
+        command: quality
+        args: [commit, check]
+        pass_hook_args: true
+  pre-commit:
+    steps:
+      - name: Check staged files
+        command: pnpm
+        args: [run, pre-commit]
+  pre-push:
+    steps:
+      - name: Run repository verification
+        command: pnpm
+        args: [run, pre-push]

@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/@santi020k/pawl/pawl.config.schema.json",
+  "extends": ["@santi020k/pawl-policy"],
+  "engine": "biome",
+  "formatter": "biome",
+  "style": {
+    "indent": 2,
+    "quotes": "double",
+    "semicolons": true,
+    "trailingCommas": "all",
+    "arrowParens": "always",
+    "lineWidth": 120
+  },
+  "ignore": ["apps/website/public/og/manifest.json"],
+  "overrides": [
+    {
+      "files": ["apps/website/**/*.astro"],
+      "rules": {
+        "import/no-unresolved": "off"
+      }
+    },
+    {
+      "files": ["**/tests/**", "scripts/**/*.test.mjs"],
+      "rules": {
+        "no-await-in-loop": "off"
+      }
+    },
+    {
+      "files": ["apps/website/src/styles/*.css"],
+      "rules": {
+        "biome:complexity/noImportantStyles": "off",
+        "biome:style/noDescendingSpecificity": "off"
+      }
+    },
+    {
+      "files": ["apps/website/public/*.svg", "apps/website/src/assets/*.svg"],
+      "rules": {
+        "biome:a11y/noSvgWithoutTitle": "off"
+      }
+    },
+    {
+      "files": ["packages/edge-core/src/logger.ts"],
+      "rules": {
+        "no-console": "off"
+      }
+    },
+    {
+      "files": ["packages/edge-testing/src/d1.ts"],
+      "rules": {
+        "import/no-unresolved": "off",
+        "no-await-in-loop": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/edge-testing/src/r2.ts",
+        "packages/edge-r2/src/index.ts",
+        "apps/website/scripts/serve-static.mjs"
+      ],
+      "rules": {
+        "no-await-in-loop": "off"
+      }
+    }
+  ]
+}

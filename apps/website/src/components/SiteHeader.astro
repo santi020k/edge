@@ -1,0 +1,31 @@
+---
+import { ButtonLink, Icon, SiteHeader, ThemeToggle } from "@santi020k/lumen-astro";
+import { primaryNavigation } from "../lib/navigation";
+import { repositoryUrl } from "../lib/seo";
+import BrandWordmark from "./BrandWordmark.astro";
+
+const pathname = Astro.url.pathname;
+---
+
+<SiteHeader
+  class="site-masthead"
+  collapse="sheet"
+  sticky
+  closeLabel="Close menu"
+  menuLabel="Menu"
+  navLabel="Primary navigation"
+>
+  <a slot="brand" class="masthead-brand" href="/">
+    <BrandWordmark />
+  </a>
+  {primaryNavigation.map(({ href, label }) => (
+    <a href={href} aria-current={pathname === href ? "page" : undefined}>
+      {label}
+    </a>
+  ))}
+  <ThemeToggle slot="actions" storageKey="edge-theme" />
+  <ButtonLink slot="actions" href={repositoryUrl} newTab variant="outline">
+    <Icon decorative name="code-xml" />
+    Source
+  </ButtonLink>
+</SiteHeader>

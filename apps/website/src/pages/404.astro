@@ -1,0 +1,17 @@
+---
+import { ButtonLink } from "@santi020k/lumen-astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { notFoundPage } from "../lib/seo";
+---
+
+<BaseLayout page={notFoundPage}>
+  <section class="docs-prose">
+    <p class="eyebrow">404</p>
+    <h1>Page not found</h1>
+    <p>The Edge documentation page you requested does not exist.</p>
+    <div class="hero-actions" style="margin-top: 1.5rem;">
+      <ButtonLink href="/" variant="primary">Return home</ButtonLink>
+      <ButtonLink href="/packages/" variant="outline">Browse packages</ButtonLink>
+    </div>
+  </section>
+</BaseLayout>

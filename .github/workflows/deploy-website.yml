@@ -1,0 +1,103 @@
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy even if the website has not changed since its last deployment.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-website-production
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan website deployment
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      deploy: ${{ steps.plan.outputs.website }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Set up Quality
+        uses: ./.github/actions/setup-quality
+      - name: Find what changed since the last deployment
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          args=(deploy plan --target website --github-output)
+          if [ "$FORCE" = true ]; then
+            args+=(--force)
+          fi
+          quality "${args[@]}"
+
+  deploy:
+    name: Verify and deploy
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://edge.santi020k.com
+    permissions:
+      contents: read
+      deployments: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - name: Set up Quality
+        uses: ./.github/actions/setup-quality
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @santi020k/edge-website exec playwright install --with-deps chromium
+      - name: Build and check the website
+        run: |
+          pnpm --filter './packages/*' run build
+          pnpm --filter @santi020k/edge-website run build
+          pnpm run check:seo
+          pnpm --filter @santi020k/edge-website run test
+          pnpm --filter @santi020k/edge-website run test:e2e:built
+      - name: Load production deployment secrets from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          env-slug: prod
+          secret-path: /github/deploy-website
+      - name: Deploy the website and check it live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: quality deploy run --target website --skip-build --force
+      - name: Inspect the live metadata
+        uses: santi020k/quality/actions/inspect-metadata@c3a3c411e08ff7610af1a2b8974611afa66183a3 # v4.0.1
+        with:
+          urls: https://edge.santi020k.com/
+          sitemap: true
+          fail-on-warnings: "false"
+          og-version: 2.0.1
+          node-version: ""

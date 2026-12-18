@@ -1,0 +1,62 @@
+---
+import { CopyButton, Icon } from "@santi020k/lumen-astro";
+import { packageVersion } from "../lib/packages";
+import { repositoryUrl } from "../lib/seo";
+import BrandWordmark from "./BrandWordmark.astro";
+
+const installCommand = `pnpm add @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion}`;
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer" data-lumen-preset="default" data-lumen-scheme="dark">
+  <div class="site-footer-inner">
+    <div>
+      <a href="/">
+        <BrandWordmark />
+      </a>
+      <p style="margin: 0.9rem 0 1.25rem; max-width: 44ch; color: hsl(214 22% 84%); font-size: 0.94rem;">
+        Shared Cloudflare Workers and Hono policy primitives. Every application keeps its own D1 database, R2 buckets,
+        signing secrets, and deployment.
+      </p>
+      <div class="install-box" style="background: hsl(217 34% 14%); border-color: hsl(215 20% 26%); color: hsl(44 26% 94%);">
+        <code>{installCommand}</code>
+        <CopyButton
+          size="icon"
+          variant="ghost"
+          value={installCommand}
+          label="Copy the install command"
+          copiedLabel="Install command copied"
+        >
+          <Icon name="copy" />
+          <Icon slot="copied" name="check" />
+          <Icon slot="error" name="x" />
+        </CopyButton>
+      </div>
+    </div>
+
+    <nav aria-label="Documentation footer links">
+      <h2>Documentation</h2>
+      <ul>
+        <li><a href="/">Overview</a></li>
+        <li><a href="/quickstart/">Quickstart</a></li>
+        <li><a href="/packages/">Packages</a></li>
+        <li><a href="/boundaries/">Security boundaries</a></li>
+      </ul>
+    </nav>
+
+    <nav aria-label="Project footer links">
+      <h2>Project</h2>
+      <ul>
+        <li><a href={repositoryUrl} target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href={`${repositoryUrl}/blob/main/SECURITY.md`} target="_blank" rel="noopener noreferrer">Security policy</a></li>
+        <li><a href={`${repositoryUrl}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noopener noreferrer">Contributing</a></li>
+        <li><a href="https://auth.santi020k.com" target="_blank" rel="noopener noreferrer">Auth by santi020k</a></li>
+        <li><a href="https://site.santi020k.com" target="_blank" rel="noopener noreferrer">Site by santi020k</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="footer-bottom">
+    <span>© {year} · An independent project by <a href="https://santi020k.com" target="_blank" rel="noopener noreferrer">Santiago Molina</a></span>
+    <a href={`${repositoryUrl}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">MIT License · v{packageVersion}</a>
+  </div>
+</footer>

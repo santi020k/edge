@@ -1,0 +1,92 @@
+---
+import { CodeTabs } from "@santi020k/lumen-astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { quickstartPage, quickstartStructuredData } from "../lib/seo";
+
+const preflightItems = [
+  {
+    code: `import { z } from "zod";
+import { formatPreflightReport, validateEnv } from "@santi020k/edge-core";
+
+const envSchema = z.object({
+  ALLOWED_ORIGIN: z.string().url(),
+  RATE_LIMIT_SECRET: z.string().min(32),
+  STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
+});
+
+const result = validateEnv(envSchema, process.env);
+console.info(formatPreflightReport("my-worker", result));
+if (!result.ok) process.exit(1);`,
+    label: "preflight.ts",
+    language: "typescript",
+    value: "preflight",
+  },
+] as const;
+
+const billingItems = [
+  {
+    code: `import { BILLING_MIGRATION_SQL, createEntitlementLedger, verifyPaddleWebhook } from "@santi020k/edge-billing";
+
+// Apply BILLING_MIGRATION_SQL via your app-owned D1 migrations folder.
+await verifyPaddleWebhook({
+  payload: rawBody,
+  secret: env.PADDLE_WEBHOOK_SECRET,
+  signatureHeader: c.req.header("Paddle-Signature") ?? "",
+});
+
+const ledger = createEntitlementLedger(env.DB);
+if (await ledger.recordWebhookEventOnce("paddle", event.event_id, event.event_type)) {
+  await ledger.upsertEntitlement({
+    externalRef: event.data.id,
+    planKey: "pro-lifetime",
+    productKey: "doppel",
+    provider: "paddle",
+    status: "active",
+    subjectId: event.data.custom_data.userId,
+  });
+}`,
+    label: "webhook.ts",
+    language: "typescript",
+    value: "webhook",
+  },
+] as const;
+---
+
+<BaseLayout page={quickstartPage} structuredData={quickstartStructuredData}>
+  <article class="docs-prose">
+    <p class="eyebrow">Guide</p>
+    <h1>Cloudflare Workers quickstart</h1>
+    <p>
+      Wire Edge packages incrementally into an existing Hono Worker. Every package takes explicit bindings (D1, R2,
+      secrets) so your Worker remains isolated and testable without global singletons.
+    </p>
+
+    <h2>1. Validate environment bindings before deploy</h2>
+    <p>
+      Use <code>validateEnv</code> and <code>formatPreflightReport</code> in CI and at Worker startup. Reports print
+      only missing or invalid variable names—never secret values.
+    </p>
+    <div data-lumen-preset="default" data-lumen-scheme="dark">
+      <CodeTabs ariaLabel="Environment preflight example" items={preflightItems} theme="lumen" />
+    </div>
+
+    <h2>2. Copy additive D1 migrations into your app</h2>
+    <p>
+      Both <code>RATE_LIMIT_MIGRATION_SQL</code> (from <code>@santi020k/edge-guard</code>) and{" "}
+      <code>BILLING_MIGRATION_SQL</code> (from <code>@santi020k/edge-billing</code>) export plain SQL strings so each
+      application commits and reviews its own Wrangler D1 migrations.
+    </p>
+
+    <h2>3. Verify webhooks and record entitlements idempotently</h2>
+    <div data-lumen-preset="default" data-lumen-scheme="dark">
+      <CodeTabs ariaLabel="Webhook verification and entitlement ledger example" items={billingItems} theme="lumen" />
+    </div>
+
+    <h2>4. Test with real SQLite in Node 22</h2>
+    <p>
+      Import <code>createMockD1Database</code>, <code>createMockR2Bucket</code>, and <code>createTestClock</code> from{" "}
+      <code>@santi020k/edge-testing</code> to run millisecond-fast SQL integration tests with zero Docker or network
+      calls.
+    </p>
+  </article>
+</BaseLayout>

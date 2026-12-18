@@ -1,0 +1,55 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
+
+catalog:
+  # Pawl 1.0.0 requires exactly this Biome version.
+  "@biomejs/biome": 2.6.10
+  "@arethetypeswrong/cli": 0.18.6
+  "@astrojs/check": 0.9.12
+  "@astrojs/sitemap": 3.7.8
+  "@axe-core/playwright": 4.14.1
+  "@commitlint/config-conventional": 20.5.0
+  "@playwright/test": 1.66.0
+  "@santi020k/astro-doctor": 2.0.0
+  "@santi020k/commitprompt": 2.0.0
+  "@santi020k/lumen-astro": 6.1.0
+  "@santi020k/og": 2.0.1
+  "@santi020k/pawl": 1.0.0
+  "@santi020k/pawl-policy": 1.0.0
+  "@santi020k/tilde": 1.1.0
+  "@types/node": 26.6.12
+  astro: 7.5.2
+  hono: 5.0.3
+  knip: 6.56.2
+  lint-staged: 17.7.0
+  publint: 0.3.25
+  sharp: 0.35.5
+  typescript: 6.0.3
+  wrangler: 4.175.0
+  zod: 4.6.7
+
+minimumReleaseAgeExclude:
+  - "@santi020k/*"
+
+overrides:
+  "zod@>=4.0.0 <4.6.6": 4.6.7
+  "undici@>=8.0.0 <8.12.2": 8.12.3
+  "undici@>=7.0.0 <7.30.1": 7.30.1
+  "http-cache-semantics@<=4.2.0": 4.3.0
+  "source-map-js@>=1.0.0 <1.2.2": 1.2.2
+  "sharp@<0.35.5": 0.35.5
+  "fflate@0.7.3": 0.7.5
+  "cross-spawn@>=7 <7.1.2": 7.1.2
+  "ws@>=8 <8.23.2": 8.23.2
+  "fast-uri@>=3 <3.1.9": 3.1.9
+  "css-what@>=7 <8.1.0": 8.1.0
+  "shell-quote@>=1.8.4 <1.12.0": 1.12.0
+  "glob@>=10 <14.0.6": 14.0.6
+  "minimatch@>=9 <11.0.12": 11.0.12
+  "semver@>=7 <7.8.6": 7.8.6

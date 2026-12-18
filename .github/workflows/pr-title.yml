@@ -1,0 +1,45 @@
+name: PR title
+
+on:
+  pull_request:
+    branches: [main]
+    types: [edited, opened, reopened, synchronize]
+  workflow_dispatch: {}
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  title:
+    name: Check pull request title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /.commitlintrc.json
+            /.quality-version
+            /.github/actions/setup-quality/
+          sparse-checkout-cone-mode: false
+      - name: Set up Quality
+        uses: ./.github/actions/setup-quality
+      - name: Check the title against the commit rules
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            PR_TITLE=$(gh pr view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
+          fi
+          if ! quality commit check --message="$PR_TITLE"; then
+            echo "::error::Use a Conventional Commit title, for example: feat(core): add env preflight formatter"
+            exit 1
+          fi
