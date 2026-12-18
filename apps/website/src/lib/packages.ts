@@ -94,10 +94,12 @@ export const edgePackages: readonly EdgePackageSummary[] = [
   {
     exports: [
       "verifyAppStoreSignedTransaction",
-      "verifyAppleSignedJws",
-      "decodeCompactJws",
+      "verifyAppStoreSignedRenewalInfo",
+      "verifyAppStoreServerNotification",
+      "createAppStoreServerApiClient",
       "createApnsTokenGenerator",
       "sendApnsNotification",
+      "decideApnsRetry",
     ],
     description:
       "StoreKit 2 JWS verification with Apple certificate chains, App Store Server API helpers, and Web Crypto ES256 APNs tokens for Cloudflare Workers.",
@@ -105,7 +107,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     slug: "edge-apple",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "StoreKit 2 JWS verification with Apple x5c chain validation, plus pure Web Crypto ES256 APNs JWT signing and dead-token outcome classification.",
+      "StoreKit 2 transaction, renewal, and App Store Server Notification V2 verification with Apple certificate chains, an App Store Server API client, and Web Crypto APNs signing with retry decisions.",
     tag: "Apple",
   },
   {
@@ -113,16 +115,19 @@ export const edgePackages: readonly EdgePackageSummary[] = [
       "verifyStripeWebhook",
       "verifyPaddleWebhook",
       "verifyLemonSqueezyWebhook",
-      "BILLING_MIGRATION_SQL",
+      "verifyGooglePubSubPushRequest",
+      "parseGooglePlayNotification",
+      "createGooglePlayDeveloperApiClient",
       "createEntitlementLedger",
+      "BILLING_MIGRATION_SQL",
     ],
     description:
-      "Constant-time Stripe, Paddle, and Lemon Squeezy webhook verification with an idempotent D1 webhook log and entitlement ledger.",
+      "Stripe, Paddle, Lemon Squeezy, and Google Play billing verification with an idempotent D1 webhook log and entitlement ledger for Cloudflare Workers.",
     name: "@santi020k/edge-billing",
     slug: "edge-billing",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "Constant-time Stripe, Paddle, and Lemon Squeezy webhook verifiers paired with an idempotent D1 webhook deduplication and entitlement ledger.",
+      "Constant-time Stripe, Paddle, and Lemon Squeezy webhooks, Google Play push verification and Developer API client, and StoreKit mapping into an idempotent D1 entitlement ledger.",
     tag: "Monetization",
   },
   {

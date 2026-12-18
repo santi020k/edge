@@ -10,8 +10,8 @@
           "height": 630,
           "output": "home.webp",
           "primary": true,
-          "url": "/og/home.webp?v=fde093ece6cf",
-          "version": "fde093ece6cf",
+          "url": "/og/home.webp?v=50bcf803ac8a",
+          "version": "50bcf803ac8a",
           "width": 1200
         }
       ],
@@ -31,8 +31,8 @@
           "height": 630,
           "output": "quickstart.webp",
           "primary": true,
-          "url": "/og/quickstart.webp?v=7be263547469",
-          "version": "7be263547469",
+          "url": "/og/quickstart.webp?v=beeb846273cc",
+          "version": "beeb846273cc",
           "width": 1200
         }
       ],
@@ -51,8 +51,8 @@
           "height": 630,
           "output": "packages.webp",
           "primary": true,
-          "url": "/og/packages.webp?v=da53fcd477a7",
-          "version": "da53fcd477a7",
+          "url": "/og/packages.webp?v=f85119ccace4",
+          "version": "f85119ccace4",
           "width": 1200
         }
       ],
@@ -71,8 +71,8 @@
           "height": 630,
           "output": "boundaries.webp",
           "primary": true,
-          "url": "/og/boundaries.webp?v=1a8d31c33272",
-          "version": "1a8d31c33272",
+          "url": "/og/boundaries.webp?v=70a80ee1ab63",
+          "version": "70a80ee1ab63",
           "width": 1200
         }
       ],
@@ -91,8 +91,8 @@
           "height": 630,
           "output": "package-edge-core.webp",
           "primary": true,
-          "url": "/og/package-edge-core.webp?v=21985f5bcad1",
-          "version": "21985f5bcad1",
+          "url": "/og/package-edge-core.webp?v=722b7e32a85c",
+          "version": "722b7e32a85c",
           "width": 1200
         }
       ],
@@ -112,8 +112,8 @@
           "height": 630,
           "output": "package-edge-guard.webp",
           "primary": true,
-          "url": "/og/package-edge-guard.webp?v=82d1347c4ac3",
-          "version": "82d1347c4ac3",
+          "url": "/og/package-edge-guard.webp?v=8f7f96352a98",
+          "version": "8f7f96352a98",
           "width": 1200
         }
       ],
@@ -133,8 +133,8 @@
           "height": 630,
           "output": "package-edge-email.webp",
           "primary": true,
-          "url": "/og/package-edge-email.webp?v=e10dc3b0056b",
-          "version": "e10dc3b0056b",
+          "url": "/og/package-edge-email.webp?v=a1a577b37a1e",
+          "version": "a1a577b37a1e",
           "width": 1200
         }
       ],
@@ -154,8 +154,8 @@
           "height": 630,
           "output": "package-edge-r2.webp",
           "primary": true,
-          "url": "/og/package-edge-r2.webp?v=b2a2b9d0f1e9",
-          "version": "b2a2b9d0f1e9",
+          "url": "/og/package-edge-r2.webp?v=7a5261012ecb",
+          "version": "7a5261012ecb",
           "width": 1200
         }
       ],
@@ -175,8 +175,8 @@
           "height": 630,
           "output": "package-edge-apple.webp",
           "primary": true,
-          "url": "/og/package-edge-apple.webp?v=b5cb3b1e7f33",
-          "version": "b5cb3b1e7f33",
+          "url": "/og/package-edge-apple.webp?v=bf105765c262",
+          "version": "bf105765c262",
           "width": 1200
         }
       ],
@@ -189,15 +189,15 @@
     },
     "/packages/edge-billing/": {
       "alt": "@santi020k/edge-billing — monetization package for Cloudflare Workers",
-      "description": "Constant-time Stripe, Paddle, and Lemon Squeezy webhook verification with an idempotent D1 webhook log and entitlement ledger.",
+      "description": "Stripe, Paddle, Lemon Squeezy, and Google Play billing verification with an idempotent D1 webhook log and entitlement ledger for Cloudflare Workers.",
       "images": [
         {
           "format": "webp",
           "height": 630,
           "output": "package-edge-billing.webp",
           "primary": true,
-          "url": "/og/package-edge-billing.webp?v=5795024ec7f8",
-          "version": "5795024ec7f8",
+          "url": "/og/package-edge-billing.webp?v=d23827bb2d19",
+          "version": "d23827bb2d19",
           "width": 1200
         }
       ],
@@ -217,8 +217,8 @@
           "height": 630,
           "output": "package-edge-testing.webp",
           "primary": true,
-          "url": "/og/package-edge-testing.webp?v=9e5fc6f15dc6",
-          "version": "9e5fc6f15dc6",
+          "url": "/og/package-edge-testing.webp?v=1c6ea790ec68",
+          "version": "1c6ea790ec68",
           "width": 1200
         }
       ],

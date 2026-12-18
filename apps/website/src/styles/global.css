@@ -440,6 +440,8 @@ a {
 }
 
 .docs-prose code:not(pre code) {
+  /* Long API names and URLs wrap instead of widening the page on phones. */
+  overflow-wrap: anywhere;
   font-family: var(--ui-font-mono);
   font-size: 0.86em;
   padding: 0.1rem 0.35rem;

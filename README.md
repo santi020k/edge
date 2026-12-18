@@ -37,15 +37,15 @@ D1 database, reviewed SQL migrations, R2 buckets, secrets, webhook signing keys,
 
 ## Packages
 
-| Package                                                      | Responsibility                                                                                                 |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| [`@santi020k/edge-core`](packages/edge-core/README.md)       | Typed env preflight, error envelopes, `/health`, security headers, strict CORS, logger, Web Crypto utils.      |
-| [`@santi020k/edge-guard`](packages/edge-guard/README.md)     | HMAC-hashed D1/memory rate limiting, Turnstile verification, and Cloudflare Access JWKS middleware.            |
-| [`@santi020k/edge-email`](packages/edge-email/README.md)     | Resend and localhost memory transports plus accessible bilingual (EN/ES) transactional email templates.        |
-| [`@santi020k/edge-r2`](packages/edge-r2/README.md)           | Magic-byte upload validation, scoped keys, signed upload/read tokens, `no-store` streaming, orphan sweep.      |
-| [`@santi020k/edge-apple`](packages/edge-apple/README.md)     | StoreKit 2 JWS verification with Apple `x5c` chain validation plus Web-Crypto ES256 APNs signing and delivery. |
-| [`@santi020k/edge-billing`](packages/edge-billing/README.md) | Constant-time Stripe, Paddle, and Lemon Squeezy webhook verifiers plus an idempotent D1 entitlement ledger.    |
-| [`@santi020k/edge-testing`](packages/edge-testing/README.md) | Real SQLite-backed D1 mock (`node:sqlite`), in-memory R2 bucket, deterministic fetch mock, and test clock.     |
+| Package                                                      | Responsibility                                                                                                                                                       |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@santi020k/edge-core`](packages/edge-core/README.md)       | Env preflight and the `edge-preflight` CLI, error envelopes, `/health` with a D1 schema probe, security headers, CORS, request logs, sortable IDs, Web Crypto utils. |
+| [`@santi020k/edge-guard`](packages/edge-guard/README.md)     | HMAC-hashed rate limits on D1, Durable Objects, KV, or the Rate Limiting binding, Turnstile verification, and Cloudflare Access JWKS middleware.                     |
+| [`@santi020k/edge-email`](packages/edge-email/README.md)     | Resend and localhost memory transports, a local inbox preview, and accessible bilingual (EN/ES) transactional email templates.                                       |
+| [`@santi020k/edge-r2`](packages/edge-r2/README.md)           | Magic-byte upload validation, scoped keys, signed tokens, `no-store` streaming, orphan sweeps, and account-deletion cleanup.                                         |
+| [`@santi020k/edge-apple`](packages/edge-apple/README.md)     | StoreKit 2 transaction, renewal, and App Store Server Notification V2 verification, an App Store Server API client, and APNs signing with retry decisions.           |
+| [`@santi020k/edge-billing`](packages/edge-billing/README.md) | Stripe, Paddle, Lemon Squeezy, and Google Play (Pub/Sub push and Developer API) verification plus an idempotent D1 entitlement ledger.                               |
+| [`@santi020k/edge-testing`](packages/edge-testing/README.md) | SQLite-backed D1 that applies Wrangler migrations, R2, KV, and Durable Object fixtures, Turnstile and Resend mocks, a fetch mock, and a test clock.                  |
 
 All seven packages share one fixed release version. Sharing these packages never creates a shared backend or shared
 database across applications.
