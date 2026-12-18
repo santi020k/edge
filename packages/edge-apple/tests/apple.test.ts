@@ -42,7 +42,7 @@ describe("@santi020k/edge-apple", () => {
       expectedEnvironment: "Production",
       jws: validJws,
       now: () => clock.now(),
-      publicKey: pair.publicKey,
+      trustedPublicKey: pair.publicKey,
     });
     assert.equal(verified.productId, "pro.yearly");
 
@@ -60,7 +60,7 @@ describe("@santi020k/edge-apple", () => {
         expectedBundleId: "com.santi020k.postlens",
         jws: revokedJws,
         now: () => clock.now(),
-        publicKey: pair.publicKey,
+        trustedPublicKey: pair.publicKey,
       }),
     );
   });

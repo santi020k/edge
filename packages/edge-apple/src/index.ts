@@ -1,4 +1,7 @@
 import { base64UrlDecode, base64UrlDecodeString, base64UrlEncode, EdgeError } from "@santi020k/edge-core";
+import { APPLE_ROOT_CA_G3_SHA256, verifyAppleCertificateChain } from "./x509.js";
+
+export { APPLE_ROOT_CA_G3_SHA256 } from "./x509.js";
 
 const encoder = new TextEncoder();
 
@@ -9,16 +12,36 @@ export interface AppStoreTransactionPayload {
   originalTransactionId: string;
   productId: string;
   revocationDate?: number;
+  /** When Apple signed this payload (epoch ms); a good `eventAt` for `@santi020k/edge-billing`. */
+  signedDate?: number;
   transactionId: string;
 }
 
-export interface VerifyAppStoreJwsOptions {
+export interface VerifyAppleSignedJwsOptions {
+  jws: string;
+  now?: () => number;
+  /**
+   * SHA-256 fingerprints (hex, colons optional) of the root certificates you trust. Defaults to Apple Root CA - G3
+   * (`APPLE_ROOT_CA_G3_SHA256`). Only override this for tests.
+   */
+  trustedRootFingerprints?: readonly string[];
+  /**
+   * Skips `x5c` chain validation and verifies with this ECDSA P-256 key instead. Use it only for payloads that Apple's
+   * production chain does not sign, such as Xcode StoreKit Testing (signed with your local StoreKit certificate).
+   */
+  trustedPublicKey?: CryptoKey;
+}
+
+export interface VerifyAppStoreJwsOptions extends VerifyAppleSignedJwsOptions {
   allowExpired?: boolean;
   expectedBundleId: string;
   expectedEnvironment?: "Production" | "Sandbox";
-  jws: string;
-  now?: () => number;
-  publicKey: CryptoKey;
+}
+
+export interface VerifiedAppleJws<T> {
+  header: { alg: "ES256"; x5c?: string[] };
+  /** Signature-verified, but its shape is not validated: check every field you read. */
+  payload: T;
 }
 
 export interface DecodedJws<T> {
@@ -28,41 +51,108 @@ export interface DecodedJws<T> {
   signingInput: string;
 }
 
+/** ES256 JWS signatures are the raw 64-byte `r || s` concatenation (RFC 7518 §3.4), which WebCrypto also uses. */
+const ES256_SIGNATURE_LENGTH = 64;
+
+function malformedJws(cause?: unknown): EdgeError {
+  return new EdgeError("Malformed compact JWS", { cause, code: "apple_jws_malformed", status: 400 });
+}
+
+/**
+ * Splits and base64url-decodes a compact JWS. Performs NO signature or certificate verification; never trust the
+ * returned payload or `x5c` header without verifying it first.
+ */
 export function decodeCompactJws<T>(jws: string): DecodedJws<T> {
   const parts = jws.split(".");
   if (parts.length !== 3) {
-    throw new EdgeError("Malformed compact JWS", { code: "apple_jws_malformed", status: 400 });
+    throw malformedJws();
   }
   const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
-  const header = JSON.parse(base64UrlDecodeString(headerPart)) as { alg?: string; x5c?: string[] };
-  const payload = JSON.parse(base64UrlDecodeString(payloadPart)) as T;
+  let header: unknown;
+  let payload: unknown;
+  let signature: Uint8Array;
+  try {
+    header = JSON.parse(base64UrlDecodeString(headerPart));
+    payload = JSON.parse(base64UrlDecodeString(payloadPart));
+    signature = base64UrlDecode(signaturePart);
+  } catch (error) {
+    throw malformedJws(error);
+  }
+  if (!header || typeof header !== "object" || Array.isArray(header) || !payload || typeof payload !== "object") {
+    throw malformedJws();
+  }
   return {
-    header,
-    payload,
-    signature: base64UrlDecode(signaturePart),
+    header: header as DecodedJws<T>["header"],
+    payload: payload as T,
+    signature,
     signingInput: `${headerPart}.${payloadPart}`,
   };
 }
 
-export async function verifyAppStoreSignedTransaction(
-  options: VerifyAppStoreJwsOptions,
-): Promise<AppStoreTransactionPayload> {
-  const decoded = decodeCompactJws<Partial<AppStoreTransactionPayload>>(options.jws);
+function isP256VerifyKey(key: CryptoKey): boolean {
+  const algorithm = key.algorithm as EcKeyAlgorithm;
+  return (
+    key.type === "public" &&
+    algorithm.name === "ECDSA" &&
+    algorithm.namedCurve === "P-256" &&
+    key.usages.includes("verify")
+  );
+}
+
+/**
+ * Verifies an Apple-signed compact JWS (StoreKit 2 `signedTransactionInfo` / `signedRenewalInfo`, App Store Server
+ * Notifications V2 `signedPayload`) and returns its header and payload.
+ *
+ * By default the `x5c` chain `[leaf, intermediate, root]` is validated like Apple's App Store Server Library: the root
+ * must byte-match a pinned fingerprint (Apple Root CA - G3), each certificate must be signed by the next, the
+ * intermediate must be a CA carrying Apple's WWDR marker OID, the leaf must carry Apple's App Store signing marker OID,
+ * and all three must be valid at the payload's `signedDate` (or now, when it has none). The ES256 signature is then
+ * checked with the leaf key. OCSP revocation is not checked.
+ */
+export async function verifyAppleSignedJws<T extends object = Record<string, unknown>>(
+  options: VerifyAppleSignedJwsOptions,
+): Promise<VerifiedAppleJws<T>> {
+  if (options.trustedPublicKey && !isP256VerifyKey(options.trustedPublicKey)) {
+    throw new Error("trustedPublicKey must be an ECDSA P-256 public key with the verify usage");
+  }
+  const decoded = decodeCompactJws<T>(options.jws);
   if (decoded.header.alg !== "ES256") {
     throw new EdgeError("Unexpected App Store JWS algorithm", { code: "apple_jws_alg", status: 401 });
+  }
+  if (decoded.signature.length !== ES256_SIGNATURE_LENGTH) {
+    throw new EdgeError("Invalid App Store JWS signature", { code: "apple_jws_signature", status: 401 });
+  }
+
+  let verifyKey = options.trustedPublicKey;
+  if (!verifyKey) {
+    const signedDate = (decoded.payload as { signedDate?: unknown }).signedDate;
+    verifyKey = await verifyAppleCertificateChain({
+      effectiveAt: typeof signedDate === "number" ? signedDate : (options.now ?? (() => Date.now()))(),
+      trustedRootFingerprints: options.trustedRootFingerprints ?? [APPLE_ROOT_CA_G3_SHA256],
+      x5c: decoded.header.x5c,
+    });
   }
 
   const valid = await crypto.subtle.verify(
     { hash: "SHA-256", name: "ECDSA" },
-    options.publicKey,
+    verifyKey,
     new Uint8Array(decoded.signature),
     encoder.encode(decoded.signingInput),
   );
   if (!valid) {
     throw new EdgeError("Invalid App Store JWS signature", { code: "apple_jws_signature", status: 401 });
   }
+  return { header: decoded.header as VerifiedAppleJws<T>["header"], payload: decoded.payload };
+}
 
-  const payload = decoded.payload;
+/**
+ * Verifies a StoreKit 2 `signedTransactionInfo` JWS with `verifyAppleSignedJws` (Apple `x5c` chain by default), then
+ * enforces bundle ID, optional environment, revocation, and expiry.
+ */
+export async function verifyAppStoreSignedTransaction(
+  options: VerifyAppStoreJwsOptions,
+): Promise<AppStoreTransactionPayload> {
+  const { payload } = await verifyAppleSignedJws<Partial<AppStoreTransactionPayload>>(options);
   if (
     typeof payload.bundleId !== "string" ||
     typeof payload.productId !== "string" ||
@@ -92,6 +182,7 @@ export async function verifyAppStoreSignedTransaction(
     ...(typeof payload.expiresDate === "number" ? { expiresDate: payload.expiresDate } : {}),
     originalTransactionId: payload.originalTransactionId,
     productId: payload.productId,
+    ...(typeof payload.signedDate === "number" ? { signedDate: payload.signedDate } : {}),
     transactionId: payload.transactionId,
   };
 }
@@ -121,8 +212,18 @@ export interface ApnsTokenGenerator {
   getToken: () => Promise<string>;
 }
 
+/**
+ * APNs rejects provider tokens older than one hour and answers `TooManyProviderTokenUpdates` when tokens are
+ * refreshed more often than every 20 minutes, so the cache lifetime is clamped to [1200, 3000] seconds.
+ */
+const APNS_MIN_TOKEN_TTL_SECONDS = 1200;
+const APNS_MAX_TOKEN_TTL_SECONDS = 3000;
+
 export function createApnsTokenGenerator(options: ApnsTokenGeneratorOptions): ApnsTokenGenerator {
-  const ttlSeconds = Math.min(3000, Math.max(60, options.ttlSeconds ?? 2700));
+  const ttlSeconds = Math.min(
+    APNS_MAX_TOKEN_TTL_SECONDS,
+    Math.max(APNS_MIN_TOKEN_TTL_SECONDS, options.ttlSeconds ?? 2700),
+  );
   const now = options.now ?? (() => Date.now());
   let cachedKey: CryptoKey | undefined;
   let cachedToken: { expiresAtSec: number; jwt: string } | undefined;
@@ -178,11 +279,14 @@ export async function sendApnsNotification(input: SendApnsNotificationInput): Pr
   }
   const host = input.sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
   const fetcher = input.fetcher ?? globalThis.fetch;
+  const pushType = input.pushType ?? "alert";
+  // APNs requires priority 5 for background pushes; 10 is rejected.
+  const priority = input.priority ?? (pushType === "background" ? 5 : 10);
   const headers: Record<string, string> = {
     Authorization: `bearer ${input.token}`,
     "Content-Type": "application/json",
-    "apns-priority": String(input.priority ?? 10),
-    "apns-push-type": input.pushType ?? "alert",
+    "apns-priority": String(priority),
+    "apns-push-type": pushType,
     "apns-topic": input.topic,
   };
   if (input.collapseId) {
