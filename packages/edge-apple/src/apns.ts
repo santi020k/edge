@@ -64,7 +64,12 @@ export interface SendApnsNotificationInput {
   topic: string;
 }
 
-const INVALID_TOKEN_REASONS = new Set(["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"]);
+/**
+ * Only `Unregistered` (410) tells you to stop sending to a token. `BadDeviceToken` and `DeviceTokenNotForTopic` are
+ * also what every token gets when `sandbox` or `topic` is wrong, so treating them as dead tokens would let one
+ * misconfiguration delete them all; they are reported as `rejected` instead.
+ */
+const INVALID_TOKEN_REASONS = new Set(["Unregistered"]);
 
 export async function sendApnsNotification(input: SendApnsNotificationInput): Promise<ApnsOutcome> {
   if (!/^[\da-f]{32,256}$/iu.test(input.deviceToken)) {

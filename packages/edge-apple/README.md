@@ -133,7 +133,7 @@ In App Store Connect, set your app's App Store Server Notifications URL (Version
 
 ```ts
 import { verifyAppStoreServerNotification } from "@santi020k/edge-apple";
-import { createEntitlementLedger } from "@santi020k/edge-billing";
+import { appStoreTransactionToEntitlement, createEntitlementLedger } from "@santi020k/edge-billing";
 
 app.post("/webhooks/app-store", async (c) => {
   const { signedPayload } = await c.req.json<{ signedPayload: string }>();
@@ -148,11 +148,20 @@ app.post("/webhooks/app-store", async (c) => {
   if (!(await ledger.recordWebhookEventOnce("apple", notification.notificationUUID, notification.notificationType))) {
     return c.body(null, 200); // Apple retried a notification you already handled
   }
-
-  const { renewalInfo, transaction } = notification;
-  if (transaction?.appAccountToken) {
-    // Map notificationType, subtype, status and transaction.revocationDate / expiresDate to your entitlement state:
-    // upsertEntitlement({ eventAt: notification.signedDate, subjectId: transaction.appAccountToken, ... })
+  try {
+    // Your app passes the user's ID (a UUID) as appAccountToken at purchase time; without it, link nothing.
+    const { transaction } = notification;
+    if (transaction?.appAccountToken) {
+      // Covers purchases, renewals, expiries and refunds: a revoked transaction maps to "revoked".
+      await ledger.upsertEntitlement({
+        ...appStoreTransactionToEntitlement(transaction),
+        productKey: "pro",
+        subjectId: transaction.appAccountToken,
+      });
+    }
+  } catch (error) {
+    await ledger.forgetWebhookEvent("apple", notification.notificationUUID); // so Apple's retry runs it again
+    throw error;
   }
   return c.body(null, 200);
 });
@@ -185,8 +194,8 @@ rejected in those cases: check `revocationDate`, `revocationReason` and `expires
 Apple treats any HTTP 200 to 206 as delivered. For other statuses it retries a version 2 notification five times in
 production (1, 12, 24, 48 and 72 hours after the previous attempt) and sends it only once in Sandbox. A retry carries the
 same `notificationUUID`, so record it and skip what you have already processed. `recordWebhookEventOnce` marks the UUID
-as seen immediately: if your handler can fail after that call, delete the row on failure or make the processing
-idempotent, otherwise Apple's retry is skipped. A verification failure throws an `EdgeError` with a 4xx status, which
+as seen immediately, so the example calls `forgetWebhookEvent` when processing fails; otherwise Apple's retry would be
+skipped. A verification failure throws an `EdgeError` with a 4xx status, which
 Apple also retries, so a misconfigured bundle ID or environment shows up as repeated deliveries rather than lost ones.
 
 If you need both environments on one URL, leave `expectedEnvironment` unset and branch on `notification.environment`.
@@ -325,13 +334,13 @@ const outcome = await sendApnsNotification({
 
 `decideApnsRetry(outcome, { attempt })` returns one of:
 
-| `action`            | Outcome                                                                           | What to do                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `done`              | `delivered`                                                                       | Nothing.                                                                                            |
-| `drop_device_token` | `invalid_token` (410, `BadDeviceToken`, `DeviceTokenNotForTopic`, `Unregistered`) | Delete the device token.                                                                            |
-| `retry`             | `retryable` (5xx)                                                                 | Resend after `delayMs`.                                                                             |
-| `back_off`          | `rate_limited` (429)                                                              | Resend after `delayMs`, and send less often to that device.                                         |
-| `give_up`           | `rejected`, or `attempt` reached `maxAttempts`                                    | Stop. A rejection such as `BadTopic`, `PayloadTooLarge` or `InvalidProviderToken` fails every time. |
+| `action`            | Outcome                                        | What to do                                                                                          |
+| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `done`              | `delivered`                                    | Nothing.                                                                                            |
+| `drop_device_token` | `invalid_token` (410 `Unregistered`)           | Delete the device token: Apple says to stop sending to it.                                          |
+| `retry`             | `retryable` (5xx)                              | Resend after `delayMs`.                                                                             |
+| `back_off`          | `rate_limited` (429)                           | Resend after `delayMs`, and send less often to that device.                                         |
+| `give_up`           | `rejected`, or `attempt` reached `maxAttempts` | Stop. A rejection such as `BadTopic`, `PayloadTooLarge` or `InvalidProviderToken` fails every time. |
 
 `attempt` counts the attempts made so far, starting at 1. Delays start at `baseDelayMs` (1000) and double per attempt up
 to `maxDelayMs` (300000); `maxAttempts` defaults to 5. With Cloudflare Queues:
@@ -362,7 +371,9 @@ export default {
 };
 ```
 
-`BadDeviceToken` also means a token from the other APNs environment. Check `sandbox` before you delete tokens in bulk.
+`BadDeviceToken` and `DeviceTokenNotForTopic` are `rejected`, not `invalid_token`: APNs also returns them for every
+token when `sandbox` or `topic` is wrong, and dropping on them would let one misconfigured deploy delete all your
+tokens. If one token keeps getting them while others deliver, delete it yourself.
 `sendApnsNotification` lets a `fetch` that throws (DNS, TLS or protocol failure) reject; treat that like `retryable`.
 
 ### HTTP/2 on Cloudflare Workers

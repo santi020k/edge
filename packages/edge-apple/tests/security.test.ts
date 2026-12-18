@@ -205,7 +205,10 @@ describe("APNs delivery", () => {
       });
     assert.equal((await send(429, "TooManyRequests")).status, "rate_limited");
     assert.equal((await send(503, "ServiceUnavailable")).status, "retryable");
-    assert.equal((await send(400, "BadDeviceToken")).status, "invalid_token");
+    assert.equal((await send(410, "Unregistered")).status, "invalid_token");
+    // A wrong topic or environment returns these for every token, so they must not delete tokens.
+    assert.equal((await send(400, "BadDeviceToken")).status, "rejected");
+    assert.equal((await send(400, "DeviceTokenNotForTopic")).status, "rejected");
     assert.equal((await send(403, "ExpiredProviderToken")).status, "rejected");
   });
 });
