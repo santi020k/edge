@@ -3,7 +3,7 @@ import { boundariesPage, edgeSite, homePage, packagesPage, quickstartPage, siteN
 
 export default definePresetConfig({
   cache: {
-    sources: ["public/favicon.svg", "src/lib/seo.ts"],
+    sources: ["og.config.mjs", "public/favicon.svg", "src/lib/seo.ts"],
   },
   cards: [
     edgeSite.card(homePage, {

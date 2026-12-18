@@ -25,7 +25,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     name: "@santi020k/edge-core",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "Typed Zod env preflight, consistent JSON error envelopes, `/health` probes, security headers, strict CORS, redacted logs, and Web Crypto helpers.",
+      "Typed Zod env preflight, consistent JSON error envelopes, /health probes, security headers, strict CORS, redacted logs, and Web Crypto helpers.",
     tag: "Foundation",
   },
   {
@@ -67,7 +67,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     name: "@santi020k/edge-r2",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "Magic-byte MIME verification, traversal-safe owner keys, expiring HMAC tokens, `no-store` ETag streaming, and bounded orphan sweeps.",
+      "Magic-byte MIME verification, traversal-safe owner keys, expiring HMAC tokens, no-store ETag streaming, and bounded orphan sweeps.",
     tag: "Storage",
   },
   {
@@ -102,7 +102,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     name: "@santi020k/edge-testing",
     runtime: "Node 22+ test runtime",
     summary:
-      "Real in-memory SQLite D1 adapter via `node:sqlite`, in-memory R2 bucket with ETags and pagination, deterministic fetch mock, and controllable clock.",
+      "Real in-memory SQLite D1 adapter via node:sqlite, in-memory R2 bucket with ETags and pagination, deterministic fetch mock, and controllable clock.",
     tag: "Testing",
   },
 ];
