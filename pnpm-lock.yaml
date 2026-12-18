@@ -398,6 +398,9 @@ importers:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
         version: 0.18.6
+      '@santi020k/edge-testing':
+        specifier: workspace:*
+        version: link:../edge-testing
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

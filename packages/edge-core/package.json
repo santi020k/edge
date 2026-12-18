@@ -26,6 +26,9 @@
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "edge-preflight": "./dist/cli/preflight.js"
+  },
   "files": [
     "dist",
     "src",
@@ -43,6 +46,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
+    "@santi020k/edge-testing": "workspace:*",
     "@types/node": "catalog:",
     "hono": "catalog:",
     "publint": "catalog:",

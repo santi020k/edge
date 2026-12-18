@@ -28,11 +28,15 @@ export {
   resolveRequestId,
 } from "./errors.js";
 export {
+  createD1SchemaProbe,
   createHealthRoute,
+  type D1SchemaProbeOptions,
+  type HealthD1Like,
   type HealthProbe,
   type HealthProbeResult,
   type HealthRouteOptions,
 } from "./health.js";
+export { createSortableId, parseSortableId, type SortableIdOptions } from "./ids.js";
 export {
   createLogger,
   type EdgeLogger,
@@ -47,3 +51,5 @@ export {
   securityHeaders,
   strictCors,
 } from "./middleware.js";
+export { parseEnvFile } from "./preflight.js";
+export { type RequestLoggerOptions, requestLogger } from "./request-log.js";
