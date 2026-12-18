@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/edge-billing",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Constant-time Stripe, Paddle, and Lemon Squeezy webhook verifiers, Google Play notification and Developer API helpers, and an idempotent Cloudflare D1 entitlement ledger.",
   "homepage": "https://edge.santi020k.com",
   "bugs": {

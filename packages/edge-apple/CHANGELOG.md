@@ -1,5 +1,15 @@
 # @santi020k/edge-apple
 
+## 0.3.0
+
+### Minor Changes
+
+- Add `verifyAppStoreServerNotification` for App Store Server Notifications V2, `verifyAppStoreSignedRenewalInfo`, an App Store Server API client (`createAppStoreServerApiClient`) that verifies every signed payload it returns, and `decideApnsRetry` for APNs delivery retries. Verified transactions now also include optional fields such as `appAccountToken`, `purchaseDate` and `type` when Apple sends them. ([b59e36e](https://github.com/santi020k/edge/commit/b59e36eaf62f11b999e8bfcbd52c1650f76dcf15))
+
+### Patch Changes
+
+- Updated dependency: @santi020k/edge-core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

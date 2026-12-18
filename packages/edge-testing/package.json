@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/edge-testing",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Deterministic test doubles for Cloudflare D1 (backed by node:sqlite), R2 buckets, fetch, and clocks.",
   "homepage": "https://edge.santi020k.com",
   "bugs": {

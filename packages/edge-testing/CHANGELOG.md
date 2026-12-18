@@ -1,5 +1,11 @@
 # @santi020k/edge-testing
 
+## 0.3.0
+
+### Minor Changes
+
+- New fixtures: `readD1Migrations` and `applyD1Migrations` apply a Wrangler migrations directory to the mock D1, `createMockKvNamespace` and `createMockDurableObjectState` model KV and Durable Object storage, `mockTurnstileSiteverify` and `mockResendEmails` are ready-made fetch handlers, and `createEs256TestSigner` signs compact ES256 JWS for trusted-key verifiers. ([0214d2a](https://github.com/santi020k/edge/commit/0214d2af9dc4232f8e4c9fe3001228693da6a0a9))
+
 ## 0.2.0
 
 ### Patch Changes

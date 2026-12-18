@@ -1,5 +1,15 @@
 # @santi020k/edge-billing
 
+## 0.3.0
+
+### Minor Changes
+
+- Add Google Play billing. `verifyGooglePubSubPushRequest` (with `createGoogleJwksCache`) authenticates Pub/Sub push requests, `parseGooglePlayNotification` decodes real-time developer notifications, and `createGooglePlayDeveloperApiClient` reads and acknowledges purchases with a service account. `googlePlaySubscriptionToEntitlement` and `appStoreTransactionToEntitlement` map store state to `upsertEntitlement` input. ([6262945](https://github.com/santi020k/edge/commit/6262945eb1d0ff3c79847f29c1f6a3050da8a98e))
+
+### Patch Changes
+
+- Updated dependency: @santi020k/edge-core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

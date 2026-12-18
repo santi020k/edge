@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/edge-email",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Transactional email transports (Resend and localhost memory) plus accessible bilingual EN/ES templates for Cloudflare Workers.",
   "homepage": "https://edge.santi020k.com",
   "bugs": {

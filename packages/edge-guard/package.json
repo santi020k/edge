@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/edge-guard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cloudflare Workers abuse and access guards: HMAC-hashed D1 rate limits, Turnstile verification, and Cloudflare Access JWKS verification.",
   "homepage": "https://edge.santi020k.com",
   "bugs": {

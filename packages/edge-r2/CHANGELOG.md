@@ -1,5 +1,15 @@
 # @santi020k/edge-r2
 
+## 0.3.0
+
+### Minor Changes
+
+- `deleteOwnerObjects` deletes every object one owner has across namespaces, in bounded batches, for account deletion. It validates the owner and namespaces so a crafted owner ID can never widen the prefix to other owners. ([c210389](https://github.com/santi020k/edge/commit/c21038997eb7d09038e3cf2e9ef015d85a4ccddd))
+
+### Patch Changes
+
+- Updated dependency: @santi020k/edge-core@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes

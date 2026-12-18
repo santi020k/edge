@@ -1,5 +1,21 @@
 # @santi020k/edge-guard
 
+## 0.3.0
+
+### Minor Changes
+
+- Add KV and Durable Object rate-limit stores and the Cloudflare Rate Limiting binding: ([e3fb84b](https://github.com/santi020k/edge/commit/e3fb84bfbbf4a44026cedb415faef62fc956699b))
+
+  - `createKvRateLimitStore` for low-rate limits on long windows.
+  - `createDurableObjectRateLimitStore` with `RateLimitDurableObject`, an exact per-key counter that deletes its bucket with an alarm when the window ends.
+  - `createRateLimitBindingMiddleware` for Cloudflare's `ratelimits` binding.
+
+  All of them hash client keys with your HMAC secret first.
+
+### Patch Changes
+
+- Updated dependency: @santi020k/edge-core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
