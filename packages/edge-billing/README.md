@@ -11,7 +11,7 @@ Billing webhook verification, Google Play notifications and a D1 entitlement led
   - `parseGooglePlayNotification`: strictly decode the push envelope into a typed real-time developer notification.
   - `createGooglePlayDeveloperApiClient`: read and acknowledge subscription and one-time purchases with a service account.
 - **Store mappings:** `googlePlaySubscriptionToEntitlement` and `appStoreTransactionToEntitlement` turn store state into the provider half of an `upsertEntitlement` call.
-- **D1 entitlement ledger:** `BILLING_MIGRATION_SQL` and `createEntitlementLedger(db)` with webhook deduplication (`recordWebhookEventOnce`), ordered insert-or-update writes (`upsertEntitlement`), and access checks (`getActiveEntitlements`, `hasEntitlement`).
+- **D1 entitlement ledger:** `BILLING_MIGRATION_SQL` and `createEntitlementLedger(db)` with webhook deduplication (`recordWebhookEventOnce`, `forgetWebhookEvent`), writes ordered per subscription or purchase token (`upsertEntitlement`), and access checks (`getActiveEntitlements`, `hasEntitlement`).
 
 ## Install
 
@@ -37,7 +37,13 @@ app.post("/webhooks/stripe", async (context) => {
   if (!(await ledger.recordWebhookEventOnce("stripe", event.id, event.type))) {
     return context.body(null, 200); // already processed
   }
-  // … map the event to upsertEntitlement({ eventAt: event.created * 1000, subjectId, productKey, planKey, provider: "stripe", status, expiresAt })
+  try {
+    // … map the event to upsertEntitlement({ eventAt: event.created * 1000, externalRef: subscriptionId, subjectId,
+    //   productKey, planKey, provider: "stripe", status, expiresAt })
+  } catch (error) {
+    await ledger.forgetWebhookEvent("stripe", event.id); // so Stripe's retry processes it again
+    throw error;
+  }
   return context.body(null, 200);
 });
 ```
@@ -152,14 +158,17 @@ app.post("/webhooks/google-play", bodyLimit({ maxSize: 64 * 1024 }), async (cont
   }
 
   const ledger = createEntitlementLedger(env.DB);
-  if (update.status !== "active" && update.status !== "grace") {
-    const current = (await ledger.getActiveEntitlements(subjectId)).find((row) => row.productKey === PRODUCT_KEY);
-    // A newer purchase token (upgrade, downgrade, resubscribe) or another store now provides this entitlement.
-    if (current && current.externalRef !== purchaseToken) {
-      return context.body(null, 204);
-    }
-  }
   await ledger.upsertEntitlement({ ...update, productKey: PRODUCT_KEY, subjectId });
+  // An upgrade, downgrade or resubscribe replaces linkedPurchaseToken: end it so it cannot outlive this one.
+  if (update.status === "active" && subscription.linkedPurchaseToken) {
+    await ledger.upsertEntitlement({
+      ...update,
+      externalRef: subscription.linkedPurchaseToken,
+      productKey: PRODUCT_KEY,
+      status: "expired",
+      subjectId,
+    });
+  }
 
   // Google refunds and revokes purchases that stay unacknowledged for three days.
   if (update.status === "active" && subscription.acknowledgementState === "ACKNOWLEDGEMENT_STATE_PENDING") {
@@ -170,7 +179,7 @@ app.post("/webhooks/google-play", bodyLimit({ maxSize: 64 * 1024 }), async (cont
 ```
 
 The handler is idempotent: it always reads the current state from Google, and `upsertEntitlement` ignores writes older
-than the stored `eventAt`. Redelivered messages are therefore harmless. If you also want to skip duplicate API reads,
+than the stored `eventAt` of the same purchase token. Redelivered messages are therefore harmless. If you also want to skip duplicate API reads,
 call `recordWebhookEventOnce("google", messageId, …)` only after the work succeeds, because Pub/Sub redelivers a message
 whose push failed.
 
@@ -194,8 +203,10 @@ An `ACTIVE`, `CANCELED` or `IN_GRACE_PERIOD` subscription whose `expiryTime` has
 
 **Superseded tokens.** An upgrade, downgrade, resubscribe or prepaid top-up creates a new purchase token, and its
 `linkedPurchaseToken` names the token it replaces. Google may still send notifications for the old token, and they can
-arrive with a newer event time. Because the ledger keeps one row per `(subjectId, productKey)`, check `externalRef`
-before writing a state without access, as the example does, or keep your own table of superseded tokens.
+arrive with a newer event time than the new token's purchase. The ledger keeps every purchase token as its own source,
+so those notifications change only the old token, in whatever order they arrive; the user keeps access through the new
+one. The example also ends the old token when the new one is active, so a later refund of the new token cannot leave
+the old one granting access until its original expiry.
 
 ### Google Play behavior and limits
 
@@ -241,15 +252,24 @@ before writing a state without access, as the example does, or keep your own tab
 whose `expiresDate` has passed to `expired`, and any other to `active` (with no expiry for non-consumables). `eventAt`
 is `signedDate`, which must be present.
 
+A signed transaction your app posts after a purchase proves that someone bought the product, not who. Require the
+environment you serve, or a TestFlight tester's free Sandbox purchase unlocks production, and require the
+`appAccountToken` your app set to the signed-in user's ID (a UUID), or one receipt can unlock many accounts:
+
 ```ts
 import { verifyAppStoreSignedTransaction } from "@santi020k/edge-apple";
 import { appStoreTransactionToEntitlement, createEntitlementLedger } from "@santi020k/edge-billing";
+import { EdgeError } from "@santi020k/edge-core";
 
 const transaction = await verifyAppStoreSignedTransaction({
   allowExpired: true,
   expectedBundleId: "com.example.app",
+  expectedEnvironment: "Production", // "Sandbox" on your staging deployment
   jws: signedTransactionInfo,
 });
+if (transaction.appAccountToken !== userId) {
+  throw new EdgeError("This purchase belongs to another account", { code: "purchase_account_mismatch", status: 403 });
+}
 await createEntitlementLedger(env.DB).upsertEntitlement({
   ...appStoreTransactionToEntitlement(transaction),
   productKey: "doppel",
@@ -257,8 +277,10 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
 });
 ```
 
-`verifyAppStoreSignedTransaction` rejects revoked transactions. To record a refund or revocation from an App Store
-Server Notification, verify its `signedTransactionInfo` with `verifyAppleSignedJws`, check `bundleId`, then map it.
+`verifyAppStoreSignedTransaction` rejects revoked transactions. Refunds, revocations, renewals and expiries arrive as
+App Store Server Notifications: `verifyAppStoreServerNotification` checks the bundle, environment and app, and returns
+the verified transaction to map the same way. The
+[`@santi020k/edge-apple` README](../edge-apple/README.md#app-store-server-notifications-v2) has the route.
 
 ## Behavior and limits
 
@@ -266,7 +288,8 @@ Server Notification, verify its `signedTransactionInfo` with `verifyAppleSignedJ
 - Every `v1` / `h1` value is compared (so secret rotation works) without short-circuiting; other schemes such as Stripe `v0` are ignored. Timestamps must be plain decimal digits.
 - `toleranceSeconds` defaults to 300 and applies in both directions (past and future). It must be a positive finite number. Pass a smaller value if your clocks allow it.
 - A replay window only limits how long a captured request stays valid. Use `recordWebhookEventOnce` for exactly-once processing with every provider.
-- `recordWebhookEventOnce` marks the event as seen immediately. If your handler can fail after that call, delete the row or make processing idempotent so provider retries are not dropped.
-- `upsertEntitlement` requires `eventAt`, the provider's event time in epoch milliseconds, and only writes when it is at least the stored `event_at` for that `(subject_id, product_key)`. A delayed renewal can therefore never undo a later refund or cancellation; the call returns `false` when it skipped a stale event. Equal timestamps apply (last delivery wins), so retries are idempotent. `updated_at` records when the row was last written.
-- An entitlement is active when its status is `active` or `grace` and `expires_at` (milliseconds) is null or in the future.
-- `BILLING_MIGRATION_SQL` only uses `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`.
+- `recordWebhookEventOnce` marks the event as seen immediately. If your handler fails after that call, call `forgetWebhookEvent` before rethrowing, as the examples do, so the provider's retry is processed rather than skipped.
+- The ledger keeps one state per source: `provider` plus `externalRef` (a subscription ID, purchase token or `originalTransactionId`) for a `(subjectId, productKey)`. A subject has the product while any source has status `active` or `grace` and an `expiresAt` (milliseconds) that is null or in the future. So a late cancellation of an old subscription, a superseded Play token or an App Store bundle change never removes access that another source provides.
+- `upsertEntitlement` requires `eventAt`, the provider's event time in epoch milliseconds, and skips a write older than the source's stored `eventAt`, returning `false`. A delayed renewal therefore never undoes a later refund or cancellation of the same subscription. At an equal `eventAt` the write applies, so retries are idempotent, unless it would grant access the stored state denies: a refund and a renewal stamped with the same second (Stripe's `created` has one-second resolution) resolve to the refund in either order.
+- `getActiveEntitlements(subjectId)` returns one record per product; when several sources grant it, the one that lasts longest represents it. `updatedAt` records when that source was last written.
+- `BILLING_MIGRATION_SQL` only uses `CREATE TABLE IF NOT EXISTS`. The ledger's table is `edge_billing_entitlement_sources`; 0.3.0 and earlier wrote `edge_billing_entitlements`, which this release no longer reads. To keep rows written by 0.3.0, copy them once: `INSERT OR IGNORE INTO edge_billing_entitlement_sources SELECT subject_id, product_key, provider, COALESCE(external_ref, ''), plan_key, status, expires_at, event_at, updated_at FROM edge_billing_entitlements;`

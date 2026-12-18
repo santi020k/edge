@@ -123,4 +123,148 @@ describe("@santi020k/edge-billing D1 entitlement ledger", () => {
       db.close();
     }
   });
+
+  it("keeps a new purchase token active when the replaced token's later expiry arrives first", async () => {
+    const db = createMockD1Database();
+    const clock = createTestClock(1_700_000_000_000);
+    try {
+      await db.exec(BILLING_MIGRATION_SQL);
+      const ledger = createEntitlementLedger(db, { now: () => clock.now() });
+      const base = { planKey: "premium", productKey: "doppel", provider: "google", subjectId: "user_3" } as const;
+      const expiresAt = clock.now() + 30 * 86_400_000;
+
+      await ledger.upsertEntitlement({ ...base, eventAt: 4000, expiresAt, externalRef: "token-a", status: "active" });
+      // Upgrade: token A's expiry (5001) is processed before token B's purchase (5000).
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: 5001, externalRef: "token-a", status: "expired" }),
+        true,
+      );
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: 5000, expiresAt, externalRef: "token-b", status: "active" }),
+        true,
+      );
+      assert.equal(await ledger.hasEntitlement("user_3", "doppel"), true);
+      const [record] = await ledger.getActiveEntitlements("user_3");
+      assert.equal(record?.externalRef, "token-b");
+
+      // A late event for the replaced token changes only that token; B's own refund still ends access.
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: 6000, externalRef: "token-a", status: "revoked" }),
+        true,
+      );
+      assert.equal(await ledger.hasEntitlement("user_3", "doppel"), true);
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: 7000, externalRef: "token-b", status: "revoked" }),
+        true,
+      );
+      assert.equal(await ledger.hasEntitlement("user_3", "doppel"), false);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("lets an access-ending state win a tie at the same event time", async () => {
+    const db = createMockD1Database();
+    const clock = createTestClock(1_700_000_000_000);
+    try {
+      await db.exec(BILLING_MIGRATION_SQL);
+      const ledger = createEntitlementLedger(db, { now: () => clock.now() });
+      const base = { externalRef: "sub_1", planKey: "pro", productKey: "doppel", provider: "stripe" } as const;
+      const at = clock.now() - 1000;
+
+      // Refund first, then a renewal stamped with the same second: the refund stays.
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: at, status: "revoked", subjectId: "user_4" }),
+        true,
+      );
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: at, status: "active", subjectId: "user_4" }),
+        false,
+      );
+      assert.equal(await ledger.hasEntitlement("user_4", "doppel"), false);
+
+      // Renewal first, then the refund: the refund applies. Retries of either event are idempotent.
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: at, status: "active", subjectId: "user_5" }),
+        true,
+      );
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: at, status: "active", subjectId: "user_5" }),
+        true,
+      );
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: at, status: "revoked", subjectId: "user_5" }),
+        true,
+      );
+      assert.equal(
+        await ledger.upsertEntitlement({ ...base, eventAt: at, status: "revoked", subjectId: "user_5" }),
+        true,
+      );
+      assert.equal(await ledger.hasEntitlement("user_5", "doppel"), false);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("reports one record per product from the source that lasts longest", async () => {
+    const db = createMockD1Database();
+    const clock = createTestClock(1_700_000_000_000);
+    try {
+      await db.exec(BILLING_MIGRATION_SQL);
+      const ledger = createEntitlementLedger(db, { now: () => clock.now() });
+      const day = 86_400_000;
+      const write = (
+        productKey: string,
+        provider: "apple" | "paddle" | "stripe",
+        externalRef: string | null,
+        expiresAt: number | null,
+      ) =>
+        ledger.upsertEntitlement({
+          eventAt: clock.now(),
+          expiresAt,
+          externalRef,
+          planKey: `${provider}-plan`,
+          productKey,
+          provider,
+          status: "active",
+          subjectId: "user_6",
+        });
+
+      await write("pro", "stripe", "sub_short", clock.now() + day);
+      await write("pro", "apple", "2000000000000001", clock.now() + 7 * day);
+      await write("extras", "paddle", null, null);
+      await write("extras", "stripe", null, clock.now() + day);
+
+      const active = await ledger.getActiveEntitlements("user_6");
+      assert.deepEqual(
+        active.map(({ externalRef, productKey, provider }) => [productKey, provider, externalRef]),
+        [
+          ["extras", "paddle", null],
+          ["pro", "apple", "2000000000000001"],
+        ],
+      );
+
+      clock.advance(2 * day);
+      assert.deepEqual(
+        (await ledger.getActiveEntitlements("user_6")).map(({ productKey, provider }) => `${productKey}:${provider}`),
+        ["extras:paddle", "pro:apple"],
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  it("forgets a recorded webhook event so the provider's retry is processed", async () => {
+    const db = createMockD1Database();
+    try {
+      await db.exec(BILLING_MIGRATION_SQL);
+      const ledger = createEntitlementLedger(db);
+      assert.equal(await ledger.recordWebhookEventOnce("stripe", "evt_9", "invoice.paid"), true);
+      assert.equal(await ledger.forgetWebhookEvent("stripe", "evt_9"), true);
+      assert.equal(await ledger.forgetWebhookEvent("stripe", "evt_9"), false);
+      assert.equal(await ledger.recordWebhookEventOnce("stripe", "evt_9", "invoice.paid"), true);
+    } finally {
+      db.close();
+    }
+  });
 });

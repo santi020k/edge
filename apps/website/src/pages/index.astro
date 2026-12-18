@@ -68,17 +68,16 @@ await verifyStripeWebhook({
   signatureHeader: c.req.header("Stripe-Signature") ?? "",
 });
 
-const ledger = createEntitlementLedger(env.DB);
-if (await ledger.recordWebhookEventOnce("stripe", event.id, event.type)) {
-  await ledger.upsertEntitlement({
-    eventAt: event.created * 1000,
-    planKey: "pro",
-    productKey: "coolstead",
-    provider: "stripe",
-    status: "active",
-    subjectId: customerId,
-  });
-}`,
+// Ordered per subscription and idempotent, so retried and out-of-order deliveries are harmless.
+await createEntitlementLedger(env.DB).upsertEntitlement({
+  eventAt: event.created * 1000,
+  externalRef: subscriptionId,
+  planKey: "pro",
+  productKey: "coolstead",
+  provider: "stripe",
+  status: "active",
+  subjectId: customerId,
+});`,
     label: "Billing D1",
     language: "typescript",
     value: "billing",

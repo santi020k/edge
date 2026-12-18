@@ -127,7 +127,10 @@ app.post("/webhooks/stripe", async (c) => {
 
   const event = JSON.parse(rawBody);
   const ledger = createEntitlementLedger(c.env.DB);
-  if (await ledger.recordWebhookEventOnce("stripe", event.id, event.type)) {
+  if (!(await ledger.recordWebhookEventOnce("stripe", event.id, event.type))) {
+    return c.body(null, 204); // already processed
+  }
+  try {
     await ledger.upsertEntitlement({
       eventAt: event.created * 1000,
       externalRef: event.data.object.id,
@@ -137,6 +140,9 @@ app.post("/webhooks/stripe", async (c) => {
       status: "active",
       subjectId: event.data.object.metadata.userId,
     });
+  } catch (error) {
+    await ledger.forgetWebhookEvent("stripe", event.id); // so Stripe's retry processes it again
+    throw error;
   }
   return c.body(null, 204);
 });`,
@@ -234,8 +240,9 @@ test("reports a healthy schema and limits the contact form", async () => {
 
     <h2>5. Verify webhooks and record entitlements once</h2>
     <p>
-      Verification uses the raw body and a constant-time comparison. The ledger skips a webhook it has already recorded
-      and ignores an event older than the entitlement it would change, so retries and out-of-order deliveries are safe.
+      Verification uses the raw body and a constant-time comparison. The ledger skips a webhook it has already recorded,
+      forgets it again if processing fails so the provider's retry runs, and keeps each subscription's state in event
+      order, so retries, out-of-order deliveries, and a late event for an old subscription are safe.
       Add <code>BILLING_MIGRATION_SQL</code> to your migrations the same way.
     </p>
     <div data-lumen-preset="default" data-lumen-scheme="dark">

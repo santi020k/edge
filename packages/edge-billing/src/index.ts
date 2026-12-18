@@ -168,6 +168,12 @@ export interface BillingD1Like {
   };
 }
 
+/**
+ * D1 schema for the webhook event log and the entitlement ledger. Every statement is `IF NOT EXISTS`, so it is safe
+ * to apply again. The ledger keeps one row per source: a subscription, purchase token or transaction family
+ * (`provider` + `externalRef`) of a product. Releases before 0.4.0 used `edge_billing_entitlements`, one row per
+ * product; this schema leaves that table alone.
+ */
 export const BILLING_MIGRATION_SQL = `
 CREATE TABLE IF NOT EXISTS edge_billing_webhook_events (
   provider TEXT NOT NULL,
@@ -177,21 +183,18 @@ CREATE TABLE IF NOT EXISTS edge_billing_webhook_events (
   PRIMARY KEY (provider, event_id)
 );
 
-CREATE TABLE IF NOT EXISTS edge_billing_entitlements (
+CREATE TABLE IF NOT EXISTS edge_billing_entitlement_sources (
   subject_id TEXT NOT NULL,
   product_key TEXT NOT NULL,
-  plan_key TEXT NOT NULL,
   provider TEXT NOT NULL,
+  source_ref TEXT NOT NULL,
+  plan_key TEXT NOT NULL,
   status TEXT NOT NULL,
-  external_ref TEXT,
   expires_at INTEGER,
   event_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  PRIMARY KEY (subject_id, product_key)
+  PRIMARY KEY (subject_id, product_key, provider, source_ref)
 );
-
-CREATE INDEX IF NOT EXISTS idx_edge_billing_entitlements_subject
-  ON edge_billing_entitlements (subject_id, status);
 `.trim();
 
 export interface EntitlementRecord {
@@ -211,10 +214,15 @@ export interface UpsertEntitlementInput {
   /**
    * When the provider says this state took effect, in epoch milliseconds (Stripe `created * 1000`, Paddle
    * `Date.parse(occurred_at)`, Lemon Squeezy `Date.parse(data.attributes.updated_at)`, App Store `signedDate`).
-   * Writes with an older `eventAt` than the stored row are ignored, so out-of-order deliveries cannot roll state back.
+   * Writes with an older `eventAt` than the stored state of the same source are ignored, so out-of-order deliveries
+   * cannot roll that source back.
    */
   eventAt: number;
   expiresAt?: number | null;
+  /**
+   * The source of this state: the subscription ID, purchase token or `originalTransactionId`. Each source keeps its
+   * own state, and the subject has the product while any source grants it. Omit it for a single, manual grant.
+   */
   externalRef?: string | null;
   planKey: string;
   productKey: string;
@@ -224,24 +232,36 @@ export interface UpsertEntitlementInput {
 }
 
 export interface EntitlementLedger {
+  /** Removes a recorded webhook event so the provider's next retry is processed. Returns `false` if none existed. */
+  forgetWebhookEvent: (provider: BillingProvider, eventId: string) => Promise<boolean>;
+  /**
+   * One record per product the subject has now. When several sources grant a product, the one that lasts longest
+   * (no expiry first, then the latest `expiresAt`, then the latest `eventAt`) represents it.
+   */
   getActiveEntitlements: (subjectId: string) => Promise<EntitlementRecord[]>;
+  /** Whether any source grants the product now. */
   hasEntitlement: (subjectId: string, productKey: string) => Promise<boolean>;
+  /** Records a webhook event. Returns `false` when it was already recorded. */
   recordWebhookEventOnce: (provider: BillingProvider, eventId: string, eventType: string) => Promise<boolean>;
-  /** Returns `false` when a newer event already set this entitlement and the write was skipped. */
+  /** Returns `false` when this source already holds a newer state and the write was skipped. */
   upsertEntitlement: (input: UpsertEntitlementInput) => Promise<boolean>;
 }
 
 interface EntitlementRow {
   event_at: number;
   expires_at: number | null;
-  external_ref: string | null;
   plan_key: string;
   product_key: string;
   provider: BillingProvider;
+  source_ref: string;
   status: EntitlementStatus;
   subject_id: string;
   updated_at: number;
 }
+
+const ROW_COLUMNS = "subject_id, product_key, provider, source_ref, plan_key, status, expires_at, event_at, updated_at";
+/** Statuses that grant access until `expires_at`. */
+const GRANTING_STATUSES = "('active', 'grace')";
 
 function assertEpochMilliseconds(value: unknown, name: string): asserts value is number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
@@ -249,54 +269,65 @@ function assertEpochMilliseconds(value: unknown, name: string): asserts value is
   }
 }
 
+/** Longest-lasting first: no expiry, then the latest expiry, then the latest event. */
+function lastsLonger(left: EntitlementRow, right: EntitlementRow): boolean {
+  if (left.expires_at === null || right.expires_at === null) {
+    return left.expires_at === null && (right.expires_at !== null || left.event_at > right.event_at);
+  }
+  return left.expires_at > right.expires_at || (left.expires_at === right.expires_at && left.event_at > right.event_at);
+}
+
+const mapRow = (row: EntitlementRow): EntitlementRecord => ({
+  eventAt: row.event_at,
+  expiresAt: row.expires_at,
+  externalRef: row.source_ref === "" ? null : row.source_ref,
+  planKey: row.plan_key,
+  productKey: row.product_key,
+  provider: row.provider,
+  status: row.status,
+  subjectId: row.subject_id,
+  updatedAt: row.updated_at,
+});
+
 export function createEntitlementLedger(db: BillingD1Like, options: { now?: () => number } = {}): EntitlementLedger {
   const now = options.now ?? (() => Date.now());
 
-  const isRowActive = (row: EntitlementRow, nowMs: number): boolean => {
-    if (row.status !== "active" && row.status !== "grace") {
-      return false;
-    }
-    if (row.expires_at !== null && row.expires_at <= nowMs) {
-      return false;
-    }
-    return true;
-  };
-
-  const mapRow = (row: EntitlementRow): EntitlementRecord => ({
-    eventAt: row.event_at,
-    expiresAt: row.expires_at,
-    externalRef: row.external_ref,
-    planKey: row.plan_key,
-    productKey: row.product_key,
-    provider: row.provider,
-    status: row.status,
-    subjectId: row.subject_id,
-    updatedAt: row.updated_at,
-  });
-
   return {
+    forgetWebhookEvent: async (provider, eventId) => {
+      const result = await db
+        .prepare("DELETE FROM edge_billing_webhook_events WHERE provider = ? AND event_id = ?")
+        .bind(provider, eventId)
+        .run();
+      return Number(result.meta?.changes ?? 0) > 0;
+    },
     getActiveEntitlements: async (subjectId) => {
       const result = await db
         .prepare(
-          `SELECT subject_id, product_key, plan_key, provider, status, external_ref, expires_at, event_at, updated_at
-           FROM edge_billing_entitlements
-           WHERE subject_id = ?`,
+          `SELECT ${ROW_COLUMNS}
+           FROM edge_billing_entitlement_sources
+           WHERE subject_id = ? AND status IN ${GRANTING_STATUSES} AND (expires_at IS NULL OR expires_at > ?)`,
         )
-        .bind(subjectId)
+        .bind(subjectId, now())
         .all<EntitlementRow>();
-      const nowMs = now();
-      return result.results.filter((row) => isRowActive(row, nowMs)).map(mapRow);
+      const best = new Map<string, EntitlementRow>();
+      for (const row of result.results) {
+        const current = best.get(row.product_key);
+        if (!current || lastsLonger(row, current)) best.set(row.product_key, row);
+      }
+      return [...best.values()].sort((left, right) => (left.product_key < right.product_key ? -1 : 1)).map(mapRow);
     },
     hasEntitlement: async (subjectId, productKey) => {
       const row = await db
         .prepare(
-          `SELECT subject_id, product_key, plan_key, provider, status, external_ref, expires_at, event_at, updated_at
-           FROM edge_billing_entitlements
-           WHERE subject_id = ? AND product_key = ?`,
+          `SELECT 1 AS granted
+           FROM edge_billing_entitlement_sources
+           WHERE subject_id = ? AND product_key = ? AND status IN ${GRANTING_STATUSES}
+             AND (expires_at IS NULL OR expires_at > ?)
+           LIMIT 1`,
         )
-        .bind(subjectId, productKey)
-        .first<EntitlementRow>();
-      return row ? isRowActive(row, now()) : false;
+        .bind(subjectId, productKey, now())
+        .first<{ granted: number }>();
+      return row !== null;
     },
     recordWebhookEventOnce: async (provider, eventId, eventType) => {
       const result = await db
@@ -310,30 +341,32 @@ export function createEntitlementLedger(db: BillingD1Like, options: { now?: () =
     },
     upsertEntitlement: async (input) => {
       assertEpochMilliseconds(input.eventAt, "upsertEntitlement eventAt");
-      // Equal timestamps still apply (last delivery wins), so a provider retry of the same event is idempotent.
+      // Per source, a newer event wins. At an equal event time the write applies (so a provider retry is
+      // idempotent) unless it would grant access that the stored state of the same moment denies: a refund and a
+      // renewal stamped with the same second resolve to the refund, whichever arrives first.
       const result = await db
         .prepare(
-          `INSERT INTO edge_billing_entitlements
-             (subject_id, product_key, plan_key, provider, status, external_ref, expires_at, event_at, updated_at)
+          `INSERT INTO edge_billing_entitlement_sources (${ROW_COLUMNS})
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (subject_id, product_key)
+           ON CONFLICT (subject_id, product_key, provider, source_ref)
            DO UPDATE SET
              plan_key = excluded.plan_key,
-             provider = excluded.provider,
              status = excluded.status,
-             external_ref = excluded.external_ref,
              expires_at = excluded.expires_at,
              event_at = excluded.event_at,
              updated_at = excluded.updated_at
-           WHERE excluded.event_at >= edge_billing_entitlements.event_at`,
+           WHERE excluded.event_at > edge_billing_entitlement_sources.event_at
+             OR (excluded.event_at = edge_billing_entitlement_sources.event_at
+               AND (excluded.status NOT IN ${GRANTING_STATUSES}
+                 OR edge_billing_entitlement_sources.status IN ${GRANTING_STATUSES}))`,
         )
         .bind(
           input.subjectId,
           input.productKey,
-          input.planKey,
           input.provider,
+          input.externalRef ?? "",
+          input.planKey,
           input.status,
-          input.externalRef ?? null,
           input.expiresAt ?? null,
           input.eventAt,
           now(),
@@ -418,7 +451,8 @@ function incompleteGoogleSubscription(reason: string): EdgeError {
  *   nothing. A pending upgrade must not overwrite the entitlement the user still holds through `linkedPurchaseToken`.
  *
  * A response with `linkedPurchaseToken` replaces that older token (upgrade, downgrade, resubscribe or prepaid top-up).
- * Notifications that arrive later for the older token must not change the entitlement; see the README.
+ * The ledger keeps each token as its own source, so later notifications for the older token change only that token;
+ * the README shows how to end it once the new token is active.
  */
 export function googlePlaySubscriptionToEntitlement(
   subscription: GooglePlaySubscriptionPurchaseV2,
