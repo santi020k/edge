@@ -35,15 +35,38 @@ export interface ResendTransportOptions {
   replyTo?: string;
 }
 
+/** Resend accepts at most 50 recipients per message. */
+const MAX_RECIPIENTS = 50;
+
 function hasControlChar(value: string): boolean {
-  return value.includes("\r") || value.includes("\n") || value.includes("\0");
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    // C0 controls (except horizontal tab), DEL, NEL, and the Unicode line/paragraph separators.
+    if ((code < 0x20 && code !== 0x09) || code === 0x7f || code === 0x85 || code === 0x2028 || code === 0x2029) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function invalidHeader(field: string): EdgeError {
+  return new EdgeError(`Invalid email header value for ${field}`, { code: "email_invalid_header", status: 400 });
 }
 
 function assertSafeHeaderValue(field: string, value: string): string {
   if (!value.trim() || hasControlChar(value)) {
-    throw new EdgeError(`Invalid email header value for ${field}`, { code: "email_invalid_header", status: 400 });
+    throw invalidHeader(field);
   }
   return value.trim();
+}
+
+/** One mailbox per entry: list separators would let untrusted input smuggle extra recipients. */
+function assertSingleMailbox(field: string, value: string): string {
+  const safe = assertSafeHeaderValue(field, value);
+  if (safe.includes(",") || safe.includes(";") || !safe.includes("@")) {
+    throw invalidHeader(field);
+  }
+  return safe;
 }
 
 export function createResendTransport(options: ResendTransportOptions): EmailTransport {
@@ -54,8 +77,11 @@ export function createResendTransport(options: ResendTransportOptions): EmailTra
   return {
     send: async (message) => {
       const recipients = (Array.isArray(message.to) ? message.to : [message.to]).map((entry) =>
-        assertSafeHeaderValue("to", entry),
+        assertSingleMailbox("to", entry),
       );
+      if (recipients.length === 0 || recipients.length > MAX_RECIPIENTS) {
+        throw invalidHeader("to");
+      }
       const subject = assertSafeHeaderValue("subject", message.subject);
       const replyTo = message.replyTo ?? options.replyTo;
 
@@ -71,7 +97,7 @@ export function createResendTransport(options: ResendTransportOptions): EmailTra
         body: JSON.stringify({
           from,
           html: message.html,
-          ...(replyTo ? { reply_to: assertSafeHeaderValue("replyTo", replyTo) } : {}),
+          ...(replyTo ? { reply_to: assertSingleMailbox("replyTo", replyTo) } : {}),
           subject,
           ...(message.tags ? { tags: message.tags } : {}),
           text: message.text,
@@ -108,10 +134,16 @@ export interface MemoryEmailTransport extends EmailTransport {
   inbox: readonly (EmailMessage & { id: string })[];
 }
 
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 export function assertLocalhostOrigin(origin: string): void {
-  const parsed = new URL(origin);
-  const isLocal = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "::1";
-  if (!isLocal) {
+  let hostname = "";
+  try {
+    hostname = new URL(origin).hostname;
+  } catch {
+    // Unparsable origins are treated as non-local.
+  }
+  if (!LOCAL_HOSTNAMES.has(hostname)) {
     throw new EdgeError("Memory email transport is allowed only on localhost", {
       code: "email_localhost_only",
       status: 403,
@@ -119,10 +151,12 @@ export function assertLocalhostOrigin(origin: string): void {
   }
 }
 
-export function createLocalMemoryTransport(options: { origin?: string } = {}): MemoryEmailTransport {
-  if (options.origin) {
-    assertLocalhostOrigin(options.origin);
-  }
+/**
+ * In-memory inbox for tests and local development. `origin` (the request or app origin) is required and must be
+ * `localhost`, `127.0.0.1`, or `[::1]`, so a misconfigured production Worker fails instead of silently dropping mail.
+ */
+export function createLocalMemoryTransport(options: { origin: string }): MemoryEmailTransport {
+  assertLocalhostOrigin(options.origin);
   const inbox: (EmailMessage & { id: string })[] = [];
 
   return {

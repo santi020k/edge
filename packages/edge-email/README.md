@@ -1,13 +1,49 @@
 # `@santi020k/edge-email`
 
-Transactional email delivery and accessible bilingual HTML/text rendering for Cloudflare Workers:
+Transactional email delivery and escaped EN/ES HTML + text rendering for Cloudflare Workers:
 
-- `createResendTransport`: Resend HTTP API client with idempotency key support and redacted delivery audit hooks.
-- `createLocalMemoryTransport`: In-memory inbox strictly guarded to localhost origins for development and tests.
-- `renderTransactionalEmail`: Accessible, escaped EN/ES HTML + plain-text email layout.
+- `createResendTransport`: Resend HTTP API client with header-value validation, idempotency keys, and a delivery audit hook.
+- `createLocalMemoryTransport` / `assertLocalhostOrigin`: In-memory inbox for tests and local development, with a localhost guard.
+- `renderTransactionalEmail`: HTML-escaped EN/ES layout with a matching plain-text part.
 
 ## Install
 
 ```sh
 pnpm add @santi020k/edge-email @santi020k/edge-core
 ```
+
+## Usage
+
+```ts
+import { createResendTransport, renderTransactionalEmail } from "@santi020k/edge-email";
+
+const transport = createResendTransport({
+  apiKey: env.RESEND_API_KEY,
+  from: "Edge <hello@example.com>",
+  onDelivered: (audit) => console.info("email.sent", audit), // { id, provider, recipientCount, subject }
+});
+
+const { html, text } = renderTransactionalEmail({
+  action: { href: "https://app.example.com/verify?token=…", label: "Verify email" },
+  brandName: "Edge",
+  heading: "Confirm your email",
+  locale: "en",
+  paragraphs: ["Tap the button below to confirm your address."],
+});
+
+await transport.send({
+  html,
+  idempotencyKey: `verify-${userId}`,
+  subject: "Confirm your email",
+  text,
+  to: "user@example.com",
+});
+```
+
+## Behavior and limits
+
+- `from`, `subject`, every `to` entry, `replyTo`, and `idempotencyKey` are rejected (`400 email_invalid_header`) when empty or when they contain control characters (CR, LF, NUL, other C0 controls except tab, DEL, NEL, U+2028, U+2029).
+- Each `to` / `replyTo` entry must be a single mailbox containing `@`; `,` and `;` are rejected so untrusted input cannot add recipients. A message accepts 1–50 recipients. Display names that contain a comma are therefore not supported.
+- Non-2xx Resend responses throw `EdgeError` `502 email_delivery_failed` with `expose: false`; the provider body and API key are never included.
+- `createLocalMemoryTransport({ origin })` requires the request or app origin and throws `email_localhost_only` (403) unless its host is `localhost`, `127.0.0.1`, or `[::1]`, so a production Worker can never silently swap real delivery for the in-memory inbox.
+- `renderTransactionalEmail` HTML-escapes every text input, only accepts `http:`/`https:` action URLs, and falls back to a default accent color unless `accentHex` is a 6-digit hex color. The plain-text part is not escaped (it is plain text).
