@@ -10,6 +10,7 @@ Billing webhook verification, Google Play notifications and a D1 entitlement led
   - `verifyGooglePubSubPushRequest` and `createGoogleJwksCache`: authenticate the Google-signed OIDC token on a Pub/Sub push request.
   - `parseGooglePlayNotification`: strictly decode the push envelope into a typed real-time developer notification.
   - `createGooglePlayDeveloperApiClient`: read and acknowledge subscription and one-time purchases with a service account.
+  - `createGoogleServiceAccountTokenSource`: cached OAuth access tokens for any Google API scope, such as FCM or Cloud Storage, from the same service account code.
 - **Store mappings:** `googlePlaySubscriptionToEntitlement` and `appStoreTransactionToEntitlement` turn store state into the provider half of an `upsertEntitlement` call.
 - **D1 entitlement ledger:** `BILLING_MIGRATION_SQL` and `createEntitlementLedger(db)` with webhook deduplication (`recordWebhookEventOnce`, `forgetWebhookEvent`), writes ordered per subscription or purchase token (`upsertEntitlement`), and access checks (`getActiveEntitlements`, `hasEntitlement`).
 
@@ -243,6 +244,39 @@ the old one granting access until its original expiry.
   `google_play_unavailable`, and 500 `google_play_service_account_invalid`. `details` holds only the upstream HTTP
   status and Google's status and reason identifiers. Access tokens, assertions, keys and purchase tokens never appear in
   error messages or details.
+
+### Other Google APIs
+
+The Developer API client gets its access tokens from `createGoogleServiceAccountTokenSource`, which works for any API a
+service account can call. Send an FCM message with it, for example:
+
+```ts
+import { createGoogleServiceAccountTokenSource } from "@santi020k/edge-billing";
+
+const fcm = createGoogleServiceAccountTokenSource({
+  scopes: ["https://www.googleapis.com/auth/firebase.messaging"],
+  serviceAccount: { clientEmail: env.FCM_CLIENT_EMAIL, privateKeyPem: env.FCM_PRIVATE_KEY },
+});
+
+const send = async (accessToken: string) =>
+  fetch(`https://fcm.googleapis.com/v1/projects/${env.FCM_PROJECT_ID}/messages:send`, {
+    body: JSON.stringify({ message: { notification: { title: "Ready" }, token: deviceToken } }),
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    method: "POST",
+  });
+
+const token = await fcm.getAccessToken();
+let response = await send(token);
+if (response.status === 401) {
+  fcm.forget(token); // Revoked or rotated: the next call exchanges a new one.
+  response = await send(await fcm.getAccessToken());
+}
+```
+
+Keep one source per isolate, created on first use rather than per request, so its token cache outlives a request.
+Scopes must be `https://` URLs. It caches, refreshes, and validates exactly like the Developer API client, but reports 503
+`google_auth_unavailable`, 502 `google_auth_failed` (with `details.upstreamStatus` and `details.oauthError`), and 500
+`google_service_account_invalid`.
 
 ## App Store
 

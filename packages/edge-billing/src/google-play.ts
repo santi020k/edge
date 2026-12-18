@@ -1,4 +1,11 @@
-import { base64UrlEncode, EdgeError } from "@santi020k/edge-core";
+import { EdgeError } from "@santi020k/edge-core";
+import {
+  createTokenSource,
+  decodeStandardBase64,
+  type GoogleServiceAccount,
+  isJsonObject,
+  safeIdentifier,
+} from "./google-auth.js";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Real-time developer notifications
@@ -155,25 +162,6 @@ function malformedNotification(reason: string, cause?: unknown): EdgeError {
     code: "google_play_notification_malformed",
     status: 400,
   });
-}
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-const STANDARD_BASE64_PATTERN = /^(?:[\d+/A-Za-z]{4})*(?:[\d+/A-Za-z]{2}==|[\d+/A-Za-z]{3}=)?$/u;
-
-/** Decodes padded standard base64 (RFC 4648 §4). Rejects base64url characters, whitespace and missing padding. */
-function decodeStandardBase64(input: string): Uint8Array<ArrayBuffer> | null {
-  if (!STANDARD_BASE64_PATTERN.test(input)) {
-    return null;
-  }
-  const binary = atob(input);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return bytes;
 }
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
@@ -420,16 +408,9 @@ export function parseGooglePlayNotification(
 // Google Play Developer API
 // ---------------------------------------------------------------------------------------------------------------------
 
-const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const ANDROID_PUBLISHER_SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const ANDROID_PUBLISHER_BASE_URL = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
-const JWT_BEARER_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:jwt-bearer";
-/** Google rejects assertions that live longer than one hour. */
-const ASSERTION_LIFETIME_SECONDS = 3600;
-/** Access tokens are refreshed this long before Google says they expire. */
-const ACCESS_TOKEN_REFRESH_MARGIN_SECONDS = 60;
 const MAX_PATH_SEGMENT_LENGTH = 4096;
-const SAFE_GOOGLE_IDENTIFIER = /^[A-Za-z][\w.-]{0,63}$/u;
 
 /** `purchases.subscriptionsv2` `SubscriptionState` values. */
 export type GooglePlaySubscriptionState =
@@ -499,14 +480,8 @@ export interface GooglePlayProductPurchase {
   regionCode?: string;
 }
 
-export interface GooglePlayServiceAccount {
-  /** `client_email` from the service account JSON key. */
-  clientEmail: string;
-  /** `private_key` from the service account JSON key: a PKCS#8 PEM. Escaped `\n` sequences are accepted. */
-  privateKeyPem: string;
-  /** `private_key_id` from the JSON key; sent as the assertion's `kid` when set. */
-  privateKeyId?: string;
-}
+/** The service account key fields the Google Play client needs. */
+export type GooglePlayServiceAccount = GoogleServiceAccount;
 
 export interface GooglePlayDeveloperApiClientOptions {
   fetcher?: typeof globalThis.fetch;
@@ -561,24 +536,6 @@ function invalidServiceAccount(reason: string, cause?: unknown): EdgeError {
     code: "google_play_service_account_invalid",
     status: 500,
   });
-}
-
-/** Only short identifier-like strings from Google error bodies are kept, so nothing request-specific leaks. */
-function safeIdentifier(value: unknown): string | undefined {
-  return typeof value === "string" && SAFE_GOOGLE_IDENTIFIER.test(value) ? value : undefined;
-}
-
-function pkcs8PemToDer(pem: string): Uint8Array<ArrayBuffer> {
-  const normalized = pem.replace(/\\n/gu, "\n").trim();
-  if (normalized.includes("BEGIN RSA PRIVATE KEY")) {
-    throw invalidServiceAccount("privateKeyPem must be PKCS#8 (BEGIN PRIVATE KEY), not PKCS#1");
-  }
-  const match = /^-----BEGIN PRIVATE KEY-----([\s\w+/=]+)-----END PRIVATE KEY-----$/u.exec(normalized);
-  const der = match?.[1] === undefined ? null : decodeStandardBase64(match[1].replace(/\s+/gu, ""));
-  if (!der || der.length === 0) {
-    throw invalidServiceAccount("privateKeyPem is not a PKCS#8 PEM private key");
-  }
-  return der;
 }
 
 function requirePathSegment(value: unknown, name: string): string {
@@ -663,121 +620,10 @@ export function createGooglePlayDeveloperApiClient(
   const now = options.now ?? (() => Date.now());
   const applicationUrl = `${ANDROID_PUBLISHER_BASE_URL}/${encodeURIComponent(options.packageName)}`;
 
-  let signingKey: Promise<CryptoKey> | undefined;
-  let cachedToken: { accessToken: string; refreshAt: number } | undefined;
-  let refreshing: Promise<string> | undefined;
-
-  const getSigningKey = (): Promise<CryptoKey> => {
-    if (!signingKey) {
-      const pending = (async () => {
-        const der = pkcs8PemToDer(serviceAccount.privateKeyPem);
-        try {
-          return await crypto.subtle.importKey("pkcs8", der, { hash: "SHA-256", name: "RSASSA-PKCS1-v1_5" }, false, [
-            "sign",
-          ]);
-        } catch (error) {
-          throw invalidServiceAccount("privateKeyPem is not an RSA private key", error);
-        }
-      })();
-      signingKey = pending;
-      pending.catch(() => {
-        if (signingKey === pending) {
-          signingKey = undefined;
-        }
-      });
-    }
-    return signingKey;
-  };
-
-  const createAssertion = async (issuedAtSeconds: number): Promise<string> => {
-    const header = base64UrlEncode(
-      JSON.stringify({
-        alg: "RS256",
-        ...(serviceAccount.privateKeyId ? { kid: serviceAccount.privateKeyId } : {}),
-        typ: "JWT",
-      }),
-    );
-    const claims = base64UrlEncode(
-      JSON.stringify({
-        aud: GOOGLE_TOKEN_URL,
-        exp: issuedAtSeconds + ASSERTION_LIFETIME_SECONDS,
-        iat: issuedAtSeconds,
-        iss: serviceAccount.clientEmail,
-        scope: ANDROID_PUBLISHER_SCOPE,
-      }),
-    );
-    const signingInput = `${header}.${claims}`;
-    const signature = await crypto.subtle.sign(
-      "RSASSA-PKCS1-v1_5",
-      await getSigningKey(),
-      new TextEncoder().encode(signingInput),
-    );
-    return `${signingInput}.${base64UrlEncode(new Uint8Array(signature))}`;
-  };
-
-  const exchangeAssertion = async (): Promise<string> => {
-    const issuedAt = now();
-    const form = new URLSearchParams();
-    form.set("grant_type", JWT_BEARER_GRANT_TYPE);
-    form.set("assertion", await createAssertion(Math.floor(issuedAt / 1000)));
-    let response: Response;
-    try {
-      response = await fetcher(GOOGLE_TOKEN_URL, {
-        body: form.toString(),
-        headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
-        method: "POST",
-      });
-    } catch (error) {
-      throw playUnavailable("Google OAuth token endpoint is unreachable", error);
-    }
-    let body: unknown;
-    try {
-      body = await response.json();
-    } catch {
-      body = undefined;
-    }
-    if (!response.ok) {
-      if (response.status >= 500 || response.status === 429) {
-        throw playUnavailable("Google OAuth token endpoint is unavailable");
-      }
-      const oauthError = isJsonObject(body) ? safeIdentifier(body.error) : undefined;
-      throw authFailed({ upstreamStatus: response.status, ...(oauthError ? { oauthError } : {}) });
-    }
-    const accessToken = isJsonObject(body) ? body.access_token : undefined;
-    const expiresIn = isJsonObject(body) ? body.expires_in : undefined;
-    const tokenType = isJsonObject(body) ? body.token_type : undefined;
-    if (
-      typeof accessToken !== "string" ||
-      !accessToken ||
-      typeof expiresIn !== "number" ||
-      !Number.isFinite(expiresIn) ||
-      expiresIn <= 0 ||
-      (tokenType !== undefined && (typeof tokenType !== "string" || tokenType.toLowerCase() !== "bearer"))
-    ) {
-      throw authFailed({ upstreamStatus: response.status });
-    }
-    cachedToken = {
-      accessToken,
-      refreshAt: issuedAt + Math.max(0, expiresIn - ACCESS_TOKEN_REFRESH_MARGIN_SECONDS) * 1000,
-    };
-    return accessToken;
-  };
-
-  const getAccessToken = (): Promise<string> => {
-    if (cachedToken && now() < cachedToken.refreshAt) {
-      return Promise.resolve(cachedToken.accessToken);
-    }
-    refreshing ??= exchangeAssertion().finally(() => {
-      refreshing = undefined;
-    });
-    return refreshing;
-  };
-
-  const forgetAccessToken = (accessToken: string): void => {
-    if (cachedToken?.accessToken === accessToken) {
-      cachedToken = undefined;
-    }
-  };
+  const tokens = createTokenSource(
+    { fetcher, now, scopes: [ANDROID_PUBLISHER_SCOPE], serviceAccount },
+    { authFailed, invalidServiceAccount, unavailable: playUnavailable },
+  );
 
   const send = async (url: string, accessToken: string, body: string | undefined): Promise<Response> => {
     try {
@@ -799,12 +645,12 @@ export function createGooglePlayDeveloperApiClient(
   const request = async (path: string, body?: JsonObject): Promise<Response> => {
     const url = `${applicationUrl}/${path}`;
     const payload = body === undefined ? undefined : JSON.stringify(body);
-    const firstToken = await getAccessToken();
+    const firstToken = await tokens.getAccessToken();
     let response = await send(url, firstToken, payload);
     if (response.status === 401) {
       await response.body?.cancel();
-      forgetAccessToken(firstToken);
-      response = await send(url, await getAccessToken(), payload);
+      tokens.forget(firstToken);
+      response = await send(url, await tokens.getAccessToken(), payload);
     }
     if (!response.ok) {
       throw await toPlayApiError(response);

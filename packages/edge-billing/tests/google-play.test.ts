@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { base64UrlDecode, base64UrlDecodeString, EdgeError } from "@santi020k/edge-core";
 import { createFetchMock, createTestClock, type RecordedRequest } from "@santi020k/edge-testing";
-import { createGooglePlayDeveloperApiClient, parseGooglePlayNotification } from "../src/index.js";
+import {
+  createGooglePlayDeveloperApiClient,
+  createGoogleServiceAccountTokenSource,
+  parseGooglePlayNotification,
+} from "../src/index.js";
 
 const packageName = "com.example.app";
 const encoder = new TextEncoder();
@@ -614,6 +618,108 @@ describe("createGooglePlayDeveloperApiClient", () => {
     assert.throws(
       () =>
         createGooglePlayDeveloperApiClient({ packageName, serviceAccount: { clientEmail: "", privateKeyPem: "x" } }),
+      TypeError,
+    );
+  });
+});
+
+describe("createGoogleServiceAccountTokenSource", () => {
+  const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
+  const STORAGE_SCOPE = "https://www.googleapis.com/auth/devstorage.read_only";
+
+  const setup = async (tokenHandler: (issued: number) => Response | Promise<Response>) => {
+    const account = await createServiceAccount();
+    const clock = createTestClock(1_700_000_000_000);
+    let issued = 0;
+    const mock = createFetchMock(() => {
+      issued += 1;
+      return tokenHandler(issued);
+    });
+    const source = createGoogleServiceAccountTokenSource({
+      fetcher: mock.fetch,
+      now: () => clock.now(),
+      scopes: [FCM_SCOPE, STORAGE_SCOPE],
+      serviceAccount: { clientEmail, privateKeyPem: account.privateKeyPem },
+    });
+    return { account, clock, mock, source };
+  };
+
+  it("signs an assertion for the requested scopes and caches the token until shortly before it expires", async () => {
+    const { account, clock, mock, source } = await setup((issued) => tokenResponse(`ya29.token-${issued}`, 3600));
+    const [first, second] = await Promise.all([source.getAccessToken(), source.getAccessToken()]);
+    assert.equal(first, "ya29.token-1");
+    assert.equal(second, "ya29.token-1");
+    assert.equal(mock.calls.length, 1);
+
+    const assertion = new URLSearchParams(mock.calls[0]?.body ?? "").get("assertion") ?? "";
+    const [headerPart = "", claimsPart = "", signaturePart = ""] = assertion.split(".");
+    const claims = JSON.parse(base64UrlDecodeString(claimsPart)) as Record<string, unknown>;
+    assert.equal(claims.scope, `${FCM_SCOPE} ${STORAGE_SCOPE}`);
+    assert.equal(claims.iss, clientEmail);
+    const signatureValid = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      account.publicKey,
+      new Uint8Array(base64UrlDecode(signaturePart)),
+      new TextEncoder().encode(`${headerPart}.${claimsPart}`),
+    );
+    assert.equal(signatureValid, true);
+
+    clock.advance(3_539_000);
+    assert.equal(await source.getAccessToken(), "ya29.token-1");
+    clock.advance(1000);
+    assert.equal(await source.getAccessToken(), "ya29.token-2");
+    source.forget("ya29.token-2");
+    assert.equal(await source.getAccessToken(), "ya29.token-3");
+  });
+
+  it("reports refusals and outages with generic Google codes", async () => {
+    const refused = await setup(() => Response.json({ error: "invalid_grant" }, { status: 400 }));
+    await assert.rejects(refused.source.getAccessToken(), (error: unknown) => {
+      assert.ok(error instanceof EdgeError);
+      assert.equal(error.code, "google_auth_failed");
+      assert.deepEqual(error.details, { oauthError: "invalid_grant", upstreamStatus: 400 });
+      return true;
+    });
+    const down = await setup(() => new Response("busy", { status: 503 }));
+    await assert.rejects(
+      down.source.getAccessToken(),
+      (error: unknown) => error instanceof EdgeError && error.code === "google_auth_unavailable",
+    );
+  });
+
+  it("refuses a bad key, missing credentials, and non-https scopes", async () => {
+    const account = await createServiceAccount();
+    const bad = createGoogleServiceAccountTokenSource({
+      fetcher: createFetchMock(() => tokenResponse("never")).fetch,
+      scopes: [FCM_SCOPE],
+      serviceAccount: { clientEmail, privateKeyPem: "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----" },
+    });
+    await assert.rejects(
+      bad.getAccessToken(),
+      (error: unknown) => error instanceof EdgeError && error.code === "google_service_account_invalid",
+    );
+    assert.throws(
+      () =>
+        createGoogleServiceAccountTokenSource({
+          scopes: [FCM_SCOPE],
+          serviceAccount: { clientEmail, privateKeyPem: "" },
+        }),
+      TypeError,
+    );
+    assert.throws(
+      () =>
+        createGoogleServiceAccountTokenSource({
+          scopes: ["firebase.messaging"],
+          serviceAccount: { clientEmail, privateKeyPem: account.privateKeyPem },
+        }),
+      TypeError,
+    );
+    assert.throws(
+      () =>
+        createGoogleServiceAccountTokenSource({
+          scopes: [],
+          serviceAccount: { clientEmail, privateKeyPem: account.privateKeyPem },
+        }),
       TypeError,
     );
   });

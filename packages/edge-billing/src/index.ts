@@ -2,6 +2,12 @@ import { EdgeError, hmacSha256Hex, timingSafeEqual } from "@santi020k/edge-core"
 import type { GooglePlaySubscriptionPurchaseV2 } from "./google-play.js";
 
 export {
+  createGoogleServiceAccountTokenSource,
+  type GoogleAccessTokenSource,
+  type GoogleServiceAccount,
+  type GoogleServiceAccountTokenSourceOptions,
+} from "./google-auth.js";
+export {
   createGooglePlayDeveloperApiClient,
   type GooglePlayAcknowledgeProductInput,
   type GooglePlayAcknowledgeSubscriptionInput,
