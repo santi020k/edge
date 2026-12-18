@@ -22,6 +22,17 @@ export {
   type RateLimitStoreResult,
 } from "./rate-limit.js";
 export {
+  createDurableObjectRateLimitStore,
+  createKvRateLimitStore,
+  createRateLimitBindingMiddleware,
+  type RateLimitBindingLike,
+  type RateLimitBindingMiddlewareOptions,
+  RateLimitDurableObject,
+  type RateLimitDurableObjectNamespaceLike,
+  type RateLimitDurableObjectStateLike,
+  type RateLimitKvLike,
+} from "./rate-limit-stores.js";
+export {
   createTurnstileMiddleware,
   type TurnstileMiddlewareOptions,
   type TurnstileVerifyInput,

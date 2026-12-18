@@ -2,7 +2,7 @@
 
 Abuse protection and access boundary middleware for Cloudflare Workers and Hono:
 
-- **HMAC-hashed rate limiting:** `createRateLimitMiddleware`, `createD1RateLimitStore`, `createMemoryRateLimitStore`, `pruneExpiredRateLimits`, `extractClientIp`, and `RATE_LIMIT_MIGRATION_SQL`. Client identifiers are hashed with your HMAC secret before storage; raw IP addresses are never persisted.
+- **HMAC-hashed rate limiting:** `createRateLimitMiddleware` with a D1 (`createD1RateLimitStore`), KV (`createKvRateLimitStore`), Durable Object (`createDurableObjectRateLimitStore` and `RateLimitDurableObject`), or in-memory store, plus `createRateLimitBindingMiddleware` for Cloudflare's Rate Limiting binding, `pruneExpiredRateLimits`, `extractClientIp`, and `RATE_LIMIT_MIGRATION_SQL`. Client identifiers are hashed with your HMAC secret before storage; raw IP addresses are never persisted.
 - **Turnstile verification:** `verifyTurnstileToken` and `createTurnstileMiddleware` with optional hostname and action pinning.
 - **Cloudflare Access:** `verifyCloudflareAccessJwt`, `createCloudflareAccessMiddleware`, and `createAccessJwksCache` using Web Crypto RS256 verification against your team JWKS.
 
@@ -52,6 +52,62 @@ app.use(
 );
 ```
 
+### Choosing a rate-limit store
+
+| Store                               | Consistency                          | Good for                                      | Setup                                                                             |
+| ----------------------------------- | ------------------------------------ | --------------------------------------------- | --------------------------------------------------------------------------------- |
+| `createD1RateLimitStore`            | Exact (one atomic statement)         | Most limits: sign-in, contact forms, API keys | `RATE_LIMIT_MIGRATION_SQL` and a Cron Trigger that calls `pruneExpiredRateLimits` |
+| `createDurableObjectRateLimitStore` | Exact, ordered per key               | Hot keys and traffic that arrives in bursts   | Export `RateLimitDurableObject` and bind it                                       |
+| `createRateLimitBindingMiddleware`  | Approximate, per Cloudflare location | High-volume limits with no storage round trip | A `ratelimits` binding                                                            |
+| `createKvRateLimitStore`            | Approximate (eventually consistent)  | Low-rate limits on long windows               | A KV namespace                                                                    |
+| `createMemoryRateLimitStore`        | One isolate only                     | Tests and local development                   | None                                                                              |
+
+The Durable Object store keeps one tiny object per hashed key and deletes it with an alarm when the window ends:
+
+```ts
+import { createDurableObjectRateLimitStore, createRateLimitMiddleware } from "@santi020k/edge-guard";
+
+// Durable Object classes must be exported from the Worker entry.
+export { RateLimitDurableObject } from "@santi020k/edge-guard";
+
+app.use("/api/*", (context, next) =>
+  createRateLimitMiddleware({
+    hmacSecret: context.env.RATE_LIMIT_SECRET,
+    limit: 120,
+    scope: "api",
+    store: createDurableObjectRateLimitStore(context.env.RATE_LIMITER),
+    windowSeconds: 60,
+  })(context, next),
+);
+```
+
+```jsonc
+// wrangler.jsonc
+{
+  "durable_objects": { "bindings": [{ "name": "RATE_LIMITER", "class_name": "RateLimitDurableObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimitDurableObject"] }]
+}
+```
+
+Cloudflare's Rate Limiting binding sets the limit and its 10- or 60-second period in configuration:
+
+```ts
+app.use("/search", (context, next) =>
+  createRateLimitBindingMiddleware({
+    binding: context.env.SEARCH_LIMITER,
+    hmacSecret: context.env.RATE_LIMIT_SECRET,
+    scope: "search",
+  })(context, next),
+);
+```
+
+```jsonc
+// wrangler.jsonc
+{
+  "ratelimits": [{ "name": "SEARCH_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }]
+}
+```
+
 ## Behavior and limits
 
 ### Rate limiting
@@ -60,6 +116,9 @@ app.use(
 - The D1 store increments with a single `INSERT … ON CONFLICT DO UPDATE … RETURNING` statement, which is atomic in D1/SQLite.
 - Expired rows are not deleted on the request path. Call `pruneExpiredRateLimits(env.DB)` from a Cron Trigger: it removes up to `batchSize` (default 1000) expired buckets per run, oldest first, and returns the count, so a result equal to `batchSize` means more remain.
 - `createMemoryRateLimitStore` is per-isolate and intended for tests and local development only.
+- `createKvRateLimitStore` reads, increments, and writes one key per bucket (`edge-rl:<hash>:<bucket>`, with `prefix` to override) that expires with the window, never sooner than KV's 60-second minimum. KV is eventually consistent and allows about one write per second per key, so concurrent requests can share a count and a write can fail under bursts. Keep it for low-rate limits.
+- `RateLimitDurableObject` validates every increment (a window of 1 second to 31 days) and answers 404 to anything but `POST /increment`. Durable Objects have no public URL, so only your Worker can reach it. Its alarm deletes the bucket once the window ends, so idle keys leave no storage behind.
+- `createRateLimitBindingMiddleware` hashes the client key before calling `limit`, throws `429 rate_limited` with `Retry-After` (`retryAfterSeconds`, default 60) when the binding refuses, and sends no `RateLimit-*` headers because the binding does not report counts. Its counts are kept per Cloudflare location.
 - `extractClientIp` trusts only `CF-Connecting-IP`. `X-Forwarded-For` is ignored because clients control it. Requests without the header share one `"anonymous"` bucket. Behind another proxy, pass `resolveClientKey`.
 - Responses include `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` (seconds). Denied requests throw `EdgeError` `429 rate_limited` with `Retry-After`.
 
