@@ -49,7 +49,7 @@ export interface StrictCorsOptions {
 }
 
 export function strictCors(options: StrictCorsOptions): MiddlewareHandler {
-  const allowedSet = new Set(options.allowedOrigins.map((origin) => origin.replace(/\/$/u, "")));
+  const allowedSet = new Set(options.allowedOrigins.map((origin) => origin.trim().replace(/\/$/u, "").toLowerCase()));
   if (options.credentials && allowedSet.has("*")) {
     throw new Error("strictCors refuses wildcard origins when credentials are enabled");
   }
@@ -63,9 +63,10 @@ export function strictCors(options: StrictCorsOptions): MiddlewareHandler {
     const normalizedOrigin = origin?.replace(/\/$/u, "");
     const permitted =
       normalizedOrigin !== undefined &&
-      (allowedSet.has(normalizedOrigin) || (!options.credentials && allowedSet.has("*")));
+      (allowedSet.has(normalizedOrigin.toLowerCase()) || (!options.credentials && allowedSet.has("*")));
 
     if (context.req.method === "OPTIONS") {
+      context.header("Vary", "Origin", { append: true });
       if (!permitted || !normalizedOrigin) {
         return context.body(null, 403);
       }
@@ -73,7 +74,6 @@ export function strictCors(options: StrictCorsOptions): MiddlewareHandler {
       context.header("Access-Control-Allow-Methods", allowMethods);
       context.header("Access-Control-Allow-Headers", allowHeaders);
       context.header("Access-Control-Max-Age", maxAge);
-      context.header("Vary", "Origin");
       if (options.credentials) {
         context.header("Access-Control-Allow-Credentials", "true");
       }
@@ -82,10 +82,11 @@ export function strictCors(options: StrictCorsOptions): MiddlewareHandler {
 
     await next();
 
+    // Responses differ by Origin whether or not it is allowed, so shared caches must always key on it.
+    context.header("Vary", "Origin", { append: true });
     if (permitted && normalizedOrigin) {
       context.header("Access-Control-Allow-Origin", normalizedOrigin);
       context.header("Access-Control-Expose-Headers", exposeHeaders);
-      context.header("Vary", "Origin");
       if (options.credentials) {
         context.header("Access-Control-Allow-Credentials", "true");
       }

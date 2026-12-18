@@ -9,6 +9,27 @@ export type EnvValidationResult<T> =
   | { data: T; issues: []; ok: true }
   | { data?: undefined; issues: EnvValidationIssue[]; ok: false };
 
+const MIN_SCRUB_LENGTH = 4;
+
+function readPath(input: unknown, path: readonly PropertyKey[]): unknown {
+  let current = input;
+  for (const segment of path) {
+    if (current === null || typeof current !== "object") {
+      return undefined;
+    }
+    current = (current as Record<PropertyKey, unknown>)[segment];
+  }
+  return current;
+}
+
+/** Defense in depth: custom Zod messages could interpolate the offending input, so strip it if present. */
+function scrubMessage(message: string, value: unknown): string {
+  if (typeof value === "string" && value.length >= MIN_SCRUB_LENGTH && message.includes(value)) {
+    return message.replaceAll(value, "[REDACTED]");
+  }
+  return message;
+}
+
 /** Validates an environment object with Zod without ever copying secret values into error messages. */
 export function validateEnv<Schema extends z.ZodType>(
   schema: Schema,
@@ -19,8 +40,8 @@ export function validateEnv<Schema extends z.ZodType>(
     return { data: parsed.data, issues: [], ok: true };
   }
   const issues: EnvValidationIssue[] = parsed.error.issues.map((issue) => ({
-    key: issue.path.length > 0 ? issue.path.join(".") : "(root)",
-    message: issue.message,
+    key: issue.path.length > 0 ? issue.path.map(String).join(".") : "(root)",
+    message: scrubMessage(issue.message, readPath(input, issue.path)),
   }));
   return { issues, ok: false };
 }

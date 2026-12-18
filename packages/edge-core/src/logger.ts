@@ -15,14 +15,29 @@ export interface LoggerOptions {
 }
 
 const DEFAULT_SENSITIVE_PATTERN =
-  /(secret|token|password|authorization|cookie|api[-_]?key|private[-_]?key|signature)/iu;
+  /(secret|token|password|passwd|authorization|cookie|credential|session|jwt|api[-_]?key|access[-_]?key|private[-_]?key|signature)/iu;
+
+const MAX_DEPTH = 4;
+
+function redactValue(value: unknown, extraKeys: ReadonlySet<string>, depth: number): unknown {
+  if (Array.isArray(value)) {
+    if (depth > MAX_DEPTH) {
+      return { truncated: true };
+    }
+    return value.map((item) => redactValue(item, extraKeys, depth + 1));
+  }
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    return redactObject(value as Record<string, unknown>, extraKeys, depth);
+  }
+  return value;
+}
 
 function redactObject(
   value: Record<string, unknown>,
   extraKeys: ReadonlySet<string>,
   depth = 0,
 ): Record<string, unknown> {
-  if (depth > 4) {
+  if (depth > MAX_DEPTH) {
     return { truncated: true };
   }
   const output: Record<string, unknown> = {};
@@ -31,11 +46,7 @@ function redactObject(
       output[key] = "[REDACTED]";
       continue;
     }
-    if (item && typeof item === "object" && !Array.isArray(item)) {
-      output[key] = redactObject(item as Record<string, unknown>, extraKeys, depth + 1);
-      continue;
-    }
-    output[key] = item;
+    output[key] = redactValue(item, extraKeys, depth + 1);
   }
   return output;
 }

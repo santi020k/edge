@@ -1,7 +1,10 @@
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 export interface EdgeErrorOptions {
+  /** Underlying error for server-side diagnostics. Never serialized into error envelopes. */
+  cause?: unknown;
   code: string;
   details?: Record<string, unknown>;
   expose?: boolean;
@@ -17,7 +20,7 @@ export class EdgeError extends Error {
   readonly status: ContentfulStatusCode;
 
   constructor(message: string, options: EdgeErrorOptions) {
-    super(message);
+    super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = "EdgeError";
     this.code = options.code;
     this.status = options.status ?? 400;
@@ -48,7 +51,17 @@ export interface ErrorHandlerOptions {
   onError?: (error: unknown, context: Context, requestId: string) => void;
 }
 
+const HTTP_EXCEPTION_SKIPPED_HEADERS = new Set(["content-length", "content-type"]);
+
 export function createErrorHandler(options: ErrorHandlerOptions = {}): ErrorHandler {
+  const report = (error: unknown, context: Context, requestId: string) => {
+    try {
+      options.onError?.(error, context, requestId);
+    } catch {
+      // A failing reporter must never replace the safe envelope with an unhandled exception.
+    }
+  };
+
   return (error, context) => {
     const requestId = resolveRequestId(context);
     context.header("X-Request-Id", requestId);
@@ -61,7 +74,7 @@ export function createErrorHandler(options: ErrorHandlerOptions = {}): ErrorHand
         }
       }
       if (error.status >= 500) {
-        options.onError?.(error, context, requestId);
+        report(error, context, requestId);
       }
       const payload: ErrorEnvelope = {
         error: {
@@ -74,7 +87,26 @@ export function createErrorHandler(options: ErrorHandlerOptions = {}): ErrorHand
       return context.json(payload, error.status);
     }
 
-    options.onError?.(error, context, requestId);
+    // Hono middleware (bodyLimit, basicAuth, csrf, ...) signals client errors with HTTPException.
+    if (error instanceof HTTPException && error.status < 500) {
+      if (error.res) {
+        error.res.headers.forEach((headerValue, headerName) => {
+          if (!HTTP_EXCEPTION_SKIPPED_HEADERS.has(headerName.toLowerCase())) {
+            context.header(headerName, headerValue);
+          }
+        });
+      }
+      const payload: ErrorEnvelope = {
+        error: {
+          code: `http_${error.status}`,
+          message: error.message || "Request failed",
+          requestId,
+        },
+      };
+      return context.json(payload, error.status);
+    }
+
+    report(error, context, requestId);
     const payload: ErrorEnvelope = {
       error: {
         code: "internal_error",

@@ -30,8 +30,15 @@ export function base64UrlEncode(input: Uint8Array | string): string {
   return btoa(binary).replace(/\+/gu, "-").replace(/\//gu, "_").replace(/=+$/u, "");
 }
 
+const BASE64URL_PATTERN = /^[\w-]*={0,2}$/u;
+
+/** Decodes base64url (RFC 4648 §5). Rejects standard-base64 characters, whitespace, and impossible lengths. */
 export function base64UrlDecode(input: string): Uint8Array {
-  const normalized = input.replace(/-/gu, "+").replace(/_/gu, "/");
+  const withoutPadding = input.replace(/=+$/u, "");
+  if (!BASE64URL_PATTERN.test(input) || withoutPadding.length % 4 === 1) {
+    throw new Error("Invalid base64url input");
+  }
+  const normalized = withoutPadding.replace(/-/gu, "+").replace(/_/gu, "/");
   const paddingLength = (4 - (normalized.length % 4)) % 4;
   const padded = normalized + "=".repeat(paddingLength);
   const binary = atob(padded);
@@ -72,7 +79,12 @@ export async function sha256Hex(input: Uint8Array | string): Promise<string> {
   return toHex(new Uint8Array(digest));
 }
 
-/** Constant-time equality comparison for strings or byte arrays. */
+/**
+ * Constant-time equality comparison for strings or byte arrays.
+ *
+ * Running time depends only on the longer input's length, never on where the first mismatch occurs. Inputs of
+ * different lengths always compare unequal. Strings are compared by their UTF-8 bytes.
+ */
 export function timingSafeEqual(left: Uint8Array | string, right: Uint8Array | string): boolean {
   const leftBytes = typeof left === "string" ? encoder.encode(left) : left;
   const rightBytes = typeof right === "string" ? encoder.encode(right) : right;
