@@ -7,6 +7,7 @@ Private Cloudflare R2 media helpers:
 - `createSignedObjectToken` and `verifySignedObjectToken`: Expiring HMAC-SHA256 tokens bound to one key and one action (`read` or `write`).
 - `serveProtectedObject`: Streams an R2 object with `Cache-Control: private, no-store`, `ETag`/`304`, and `X-Content-Type-Options: nosniff`.
 - `sweepOrphanObjects`: Bounded cleanup for unreferenced objects older than a grace window.
+- `deleteOwnerObjects`: Bounded deletion of every object one owner has, for account deletion.
 
 ## Install
 
@@ -42,6 +43,29 @@ app.get("/media/:id", async (context) => {
 });
 ```
 
+### Account deletion
+
+Delete the owner's objects in bounded batches, for example from a Queue consumer that re-enqueues until it is done:
+
+```ts
+import { deleteOwnerObjects } from "@santi020k/edge-r2";
+
+export default {
+  async queue(batch: MessageBatch<{ userId: string }>, env: Env) {
+    for (const message of batch.messages) {
+      const { done } = await deleteOwnerObjects({
+        bucket: env.MEDIA,
+        maxDeletes: 1000,
+        namespaces: ["avatars", "uploads"],
+        ownerId: message.body.userId,
+      });
+      if (done) message.ack();
+      else message.retry();
+    }
+  },
+};
+```
+
 ## Behavior and limits
 
 - Detection is by leading magic bytes only (full 8-byte PNG signature, `GIF87a`/`GIF89a`, `%PDF-`, `RIFF….WEBP`, JPEG SOI). Other formats, including SVG and HTML, return `null` and are rejected. Magic bytes prove the file starts like the claimed format; they do not prove the rest of the file is well-formed or safe. Re-encode images if you need that.
@@ -50,3 +74,4 @@ app.get("/media/:id", async (context) => {
 - Signed tokens are `base64url(claims).base64url(HMAC-SHA256("edge-r2:" + payload))`, compared in constant time. They expire at `exp` (exclusive) and are reusable until then; there is no single-use tracking. `verifySignedObjectToken` returns the `key` the token was issued for: use that key rather than one taken from the request.
 - `serveProtectedObject` defaults to `Cache-Control: private, no-store` (`404` responses use `no-store`). Unless you set `contentDisposition`, it serves PNG, JPEG, WebP, GIF, and PDF `inline` and everything else as `attachment`, so stored HTML or SVG cannot render on your origin. `If-None-Match` is compared as a single exact strong ETag.
 - `sweepOrphanObjects` deletes at most `maxDeletes` (default 100) keys per run, in batches of at most 1000.
+- `deleteOwnerObjects` validates `ownerId` and every namespace like `buildScopedObjectKey` and lists exactly `<namespace>/<ownerId>/`, so an empty or crafted owner ID can never widen the prefix to other owners (`u1` never matches `u10`). It deletes at most `maxDeletes` (default 1000) objects per call and returns `{ deleted, done }`; while `done` is `false`, call it again.

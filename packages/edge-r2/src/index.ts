@@ -263,3 +263,67 @@ export async function sweepOrphanObjects(input: {
   }
   return { deleted, inspected };
 }
+
+export interface DeleteOwnerObjectsInput {
+  bucket: R2BucketContract;
+  /** Most objects deleted by this call, so one invocation stays inside Worker limits. Defaults to 1000. */
+  maxDeletes?: number;
+  /** Namespaces the owner's objects live under, as passed to {@link buildScopedObjectKey}. */
+  namespaces: readonly string[];
+  ownerId: string;
+}
+
+/**
+ * Deletes every object {@link buildScopedObjectKey} created for one owner, for account deletion. It lists exactly
+ * `<namespace>/<ownerId>/` for each namespace, and validates both segments first, so an empty or crafted owner ID can
+ * never widen the prefix to other owners' objects. Deletes are bounded by `maxDeletes`; while `done` is `false`, call
+ * it again, for example from a Queue consumer, until it reports `done`.
+ */
+export async function deleteOwnerObjects(input: DeleteOwnerObjectsInput): Promise<{ deleted: number; done: boolean }> {
+  const maxDeletes = input.maxDeletes ?? R2_MAX_DELETE_KEYS;
+  if (!Number.isSafeInteger(maxDeletes) || maxDeletes < 1) {
+    throw new RangeError("deleteOwnerObjects maxDeletes must be a positive integer");
+  }
+  if (!SAFE_SEGMENT.test(input.ownerId)) {
+    throw new EdgeError("Invalid object owner identifier", { code: "r2_invalid_key", status: 400 });
+  }
+  if (input.namespaces.length === 0 || !input.namespaces.every((namespace) => SAFE_SEGMENT.test(namespace))) {
+    throw new EdgeError("Invalid object namespace", { code: "r2_invalid_key", status: 400 });
+  }
+
+  let deleted = 0;
+  for (const namespace of new Set(input.namespaces)) {
+    const prefix = `${namespace}/${input.ownerId}/`;
+    for (;;) {
+      const page = await input.bucket.list({ limit: Math.min(R2_MAX_DELETE_KEYS, maxDeletes - deleted), prefix });
+      const keys = page.objects.map((object) => object.key).filter((key) => key.startsWith(prefix));
+      if (keys.length > 0) {
+        await input.bucket.delete(keys);
+        deleted += keys.length;
+      }
+      if (deleted >= maxDeletes) {
+        // Deleted keys leave the listing, so a fresh list without a cursor tells whether anything remains.
+        const remaining = await hasOwnerObjects(input.bucket, input.namespaces, input.ownerId);
+        return { deleted, done: !remaining };
+      }
+      if (!page.truncated || keys.length === 0) {
+        break;
+      }
+    }
+  }
+  return { deleted, done: true };
+}
+
+async function hasOwnerObjects(
+  bucket: R2BucketContract,
+  namespaces: readonly string[],
+  ownerId: string,
+): Promise<boolean> {
+  for (const namespace of new Set(namespaces)) {
+    const page = await bucket.list({ limit: 1, prefix: `${namespace}/${ownerId}/` });
+    if (page.objects.length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
