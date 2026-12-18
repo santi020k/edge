@@ -17,7 +17,7 @@ export function createFetchMock(handler: FetchMockHandler): FetchMock {
   const calls: RecordedRequest[] = [];
 
   const mockFetch: typeof globalThis.fetch = async (input, init) => {
-    const request = input instanceof Request ? input : new Request(input, init);
+    const request = new Request(input, init);
     const headers: Record<string, string> = {};
     request.headers.forEach((value, key) => {
       headers[key.toLowerCase()] = value;

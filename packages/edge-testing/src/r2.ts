@@ -141,7 +141,11 @@ export function createMockR2Bucket(now: () => Date = () => new Date()): MockR2Bu
       const offset = options.cursor ? Number.parseInt(options.cursor, 10) : 0;
       const matching = Array.from(store.values())
         .filter((entry) => entry.key.startsWith(prefix))
-        .sort((left, right) => left.key.localeCompare(right.key));
+        // R2 lists keys in binary order, not locale order.
+        .sort((left, right) => {
+          if (left.key === right.key) return 0;
+          return left.key < right.key ? -1 : 1;
+        });
       const slice = matching.slice(offset, offset + limit);
       const nextOffset = offset + slice.length;
       const truncated = nextOffset < matching.length;
