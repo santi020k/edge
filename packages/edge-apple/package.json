@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/edge-apple",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Web-Crypto StoreKit 2 and App Store JWS verification with Apple x5c chain validation, plus APNs ES256 push delivery for Cloudflare Workers.",
   "homepage": "https://edge.santi020k.com",
   "bugs": {

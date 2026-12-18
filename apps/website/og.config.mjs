@@ -1,14 +1,19 @@
+import { readFileSync } from "node:fs";
 import { definePresetConfig } from "@santi020k/og/presets";
 import { boundariesPage, edgeSite, homePage, packagesPage, quickstartPage, siteName } from "./src/lib/seo.ts";
 
+// Every package shares one version, so the badge follows the released one.
+const packageManifest = "../../packages/edge-core/package.json";
+const { version } = JSON.parse(readFileSync(new URL(packageManifest, import.meta.url), "utf8"));
+
 export default definePresetConfig({
   cache: {
-    sources: ["og.config.mjs", "public/favicon.svg", "src/lib/seo.ts"],
+    sources: ["og.config.mjs", packageManifest, "public/favicon.svg", "src/lib/seo.ts"],
   },
   cards: [
     edgeSite.card(homePage, {
       data: ({ title }) => ({
-        badge: "v0.1.0 · MIT",
+        badge: `v${version} · MIT`,
         description: "Shared Cloudflare Workers and Hono policy primitives. Every application owns its own state.",
         eyebrow: "Cloudflare Workers · Hono · D1 · R2",
         title,

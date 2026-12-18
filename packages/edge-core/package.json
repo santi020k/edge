@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/edge-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Web-standard runtime primitives for Hono on Cloudflare Workers: env preflight, error envelopes, health, security headers, strict CORS, logging, and Web Crypto.",
   "homepage": "https://edge.santi020k.com",
   "bugs": {

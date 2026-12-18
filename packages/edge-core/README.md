@@ -48,7 +48,7 @@ app.onError(
 );
 app.notFound(createNotFoundHandler());
 
-app.get("/health", createHealthRoute({ service: "api", version: "0.1.0" }));
+app.get("/health", createHealthRoute({ service: "api", version: "1.4.2" }));
 app.post("/things", () => {
   throw new EdgeError("Name is required", { code: "invalid_payload", details: { field: "name" }, status: 422 });
 });

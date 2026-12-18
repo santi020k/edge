@@ -1,0 +1,22 @@
+# @santi020k/edge-apple
+
+## 0.2.0
+
+### Minor Changes
+
+- Verify StoreKit 2 JWS `x5c` chains to Apple Root CA - G3 with Web Crypto only. `verifyAppleSignedJws` checks the pinned root fingerprint, the Apple WWDR and leaf marker extensions, every signature in the chain, and certificate validity at the payload `signedDate`, so real App Store transactions verify without a caller-supplied key.
+
+    - **Breaking:** the `publicKey` option of `verifyAppStoreSignedTransaction` is now `trustedPublicKey` and is optional. When given, it must be a P-256 key and the chain is skipped.
+    - A chain that fails validation is rejected with `apple_certificate_invalid` (HTTP 401).
+
+### Patch Changes
+
+- Packages now ship their TypeScript sources, so source maps and go-to-definition resolve to real files.
+
+- Updated dependency: @santi020k/edge-core@0.2.0
+
+## 0.1.0
+
+### Minor Changes
+
+- Initial release.

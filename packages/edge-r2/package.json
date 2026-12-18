@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/edge-r2",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Protected Cloudflare R2 media helpers: magic-byte upload validation, scoped keys, signed tokens, no-store streaming, and orphan cleanup.",
   "homepage": "https://edge.santi020k.com",
   "bugs": {
