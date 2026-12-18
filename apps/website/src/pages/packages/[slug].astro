@@ -20,6 +20,8 @@ if (!readme) {
 }
 
 const { Content, headings } = await render(readme);
+// API headings such as "createStaticPreviewServer(rootDir)" may wrap before their parameter list. Browsers read
+// <wbr> as a space, so each link keeps the heading text as its accessible name.
 const outline = headings.filter(({ depth }) => depth === 2 || depth === 3);
 const position = edgePackages.findIndex(({ slug }) => slug === pkg.slug);
 const previous = edgePackages[position - 1];
@@ -70,7 +72,9 @@ const sourceUrl = `${repositoryUrl}/tree/main/packages/${pkg.slug}`;
           <ul>
             {outline.map(({ depth, slug, text }) => (
               <li data-depth={depth}>
-                <a href={`#${slug}`}>{text}</a>
+                <a aria-label={text} href={`#${slug}`}>
+                  {text.split(/(?=\()/u).map((part, index) => (index === 0 ? part : [<wbr />, part]))}
+                </a>
               </li>
             ))}
           </ul>

@@ -200,7 +200,7 @@ test("reports a healthy schema and limits the contact form", async () => {
 
     <h2>2. Check the environment before every deploy</h2>
     <p>
-      Keep the Zod schema in its own module. The <code>edge-preflight</code> CLI checks it against CI secrets or your
+      Keep the Zod schema in its own module. The <code>edge-preflight</code> CLI checks it against CI secrets or your{" "}
       <code>.dev.vars</code> and exits non-zero when anything is missing or invalid. Its report lists variable names and
       reasons, never values.
     </p>
@@ -211,7 +211,7 @@ test("reports a healthy schema and limits the contact form", async () => {
 
     <h2>3. Add the shared middleware and a health route</h2>
     <p>
-      <code>requestLogger</code> writes one structured record per request, without query strings.
+      <code>requestLogger</code> writes one structured record per request, without query strings.{" "}
       <code>createD1SchemaProbe</code> keeps <code>/health</code> failing until the migration the code expects is
       applied, which catches a deploy that ran before <code>wrangler d1 migrations apply</code>.
     </p>
@@ -224,7 +224,7 @@ test("reports a healthy schema and limits the contact form", async () => {
     <p>
       Packages export their D1 schema as plain SQL, so each application copies it into its own Wrangler migrations
       folder and reviews it there. Client keys are hashed with your secret, so raw IP addresses are never stored. For
-      hot keys, Durable Objects, KV, or the Rate Limiting binding, see
+      hot keys, Durable Objects, KV, or the Rate Limiting binding, see{" "}
       <a href="/packages/edge-guard/#choosing-a-rate-limit-store">choosing a rate-limit store</a>.
     </p>
     <div data-lumen-preset="default" data-lumen-scheme="dark">
@@ -250,7 +250,7 @@ test("reports a healthy schema and limits the contact form", async () => {
 
     <h2>6. Test against your real migrations</h2>
     <p>
-      <code>@santi020k/edge-testing</code> runs D1 on Node's built-in SQLite and applies your <code>migrations</code>
+      <code>@santi020k/edge-testing</code> runs D1 on Node's built-in SQLite and applies your <code>migrations</code>{" "}
       folder the way Wrangler does, so tests need no Docker, network, or Cloudflare account. KV, R2, Durable Object,
       Turnstile, and Resend fixtures cover the rest.
     </p>
