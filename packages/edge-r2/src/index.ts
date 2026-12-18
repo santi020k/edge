@@ -1,10 +1,4 @@
-import {
-  base64UrlDecodeString,
-  base64UrlEncode,
-  EdgeError,
-  hmacSha256Base64Url,
-  timingSafeEqual,
-} from "@santi020k/edge-core";
+import { createSignedToken, EdgeError, verifySignedToken } from "@santi020k/edge-core";
 
 export interface R2BucketContract {
   delete: (keys: string | string[]) => Promise<void>;
@@ -132,6 +126,9 @@ export interface SignedObjectClaims {
   key: string;
 }
 
+/** The purpose that edge-core's signed tokens bind these tokens to, so no other kind of token passes for one. */
+const OBJECT_TOKEN_PURPOSE = "edge-r2";
+
 export async function createSignedObjectToken(input: {
   action: "read" | "write";
   key: string;
@@ -145,19 +142,18 @@ export async function createSignedObjectToken(input: {
   if (!input.key) {
     throw new EdgeError("Signed object token key must not be empty", { code: "r2_invalid_key", status: 400 });
   }
-  const nowSeconds = Math.floor((input.now ?? (() => Date.now()))() / 1000);
-  const claims: SignedObjectClaims = {
-    action: input.action,
-    exp: nowSeconds + input.ttlSeconds,
-    key: input.key,
-  };
-  const payload = base64UrlEncode(JSON.stringify(claims));
-  const signature = await hmacSha256Base64Url(input.secret, `edge-r2:${payload}`);
-  return `${payload}.${signature}`;
+  const token = await createSignedToken({
+    claims: { action: input.action, key: input.key },
+    ...(input.now ? { now: input.now } : {}),
+    purpose: OBJECT_TOKEN_PURPOSE,
+    secret: input.secret,
+    ttlSeconds: input.ttlSeconds,
+  });
+  return token;
 }
 
 /**
- * Verifies signature, action, and expiry. The returned `key` is the only object the token grants access to; callers
+ * Verifies signature, expiry, and action. The returned `key` is the only object the token grants access to; callers
  * must use it (or compare it to the requested key) instead of trusting a key from the request URL.
  */
 export async function verifySignedObjectToken(input: {
@@ -166,33 +162,26 @@ export async function verifySignedObjectToken(input: {
   secret: string;
   token: string;
 }): Promise<SignedObjectClaims> {
-  const [payload, signature, extra] = input.token.split(".");
-  if (!payload || !signature || extra !== undefined) {
+  const result = await verifySignedToken({
+    ...(input.now ? { now: input.now } : {}),
+    purpose: OBJECT_TOKEN_PURPOSE,
+    secret: input.secret,
+    token: input.token,
+  });
+  if (!result.valid) {
+    if (result.reason === "expired") {
+      throw new EdgeError("Signed media token expired", { code: "r2_token_expired", status: 401 });
+    }
+    if (result.reason === "invalid") {
+      throw new EdgeError("Invalid signed media token", { code: "r2_token_invalid", status: 401 });
+    }
     throw new EdgeError("Malformed signed media token", { code: "r2_token_malformed", status: 401 });
   }
-  const expectedSignature = await hmacSha256Base64Url(input.secret, `edge-r2:${payload}`);
-  if (!timingSafeEqual(signature, expectedSignature)) {
-    throw new EdgeError("Invalid signed media token", { code: "r2_token_invalid", status: 401 });
-  }
-  let claims: Partial<SignedObjectClaims>;
-  try {
-    claims = (JSON.parse(base64UrlDecodeString(payload)) ?? {}) as Partial<SignedObjectClaims>;
-  } catch (error) {
-    throw new EdgeError("Malformed signed media token", { cause: error, code: "r2_token_malformed", status: 401 });
-  }
-  const nowSeconds = Math.floor((input.now ?? (() => Date.now()))() / 1000);
-  if (
-    claims.action !== input.expectedAction ||
-    typeof claims.key !== "string" ||
-    !claims.key ||
-    typeof claims.exp !== "number"
-  ) {
+  const { action, key } = result.claims;
+  if (action !== input.expectedAction || typeof key !== "string" || !key) {
     throw new EdgeError("Signed media token scope mismatch", { code: "r2_token_scope", status: 403 });
   }
-  if (claims.exp <= nowSeconds) {
-    throw new EdgeError("Signed media token expired", { code: "r2_token_expired", status: 401 });
-  }
-  return { action: claims.action, exp: claims.exp, key: claims.key };
+  return { action: input.expectedAction, exp: result.exp, key };
 }
 
 export async function serveProtectedObject(

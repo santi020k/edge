@@ -1,4 +1,13 @@
 export {
+  type ReadBodyOptions,
+  type ReadJsonBodyOptions,
+  readBodyBytes,
+  readJsonBody,
+  type StandardSchemaIssue,
+  type StandardSchemaResult,
+  type StandardSchemaV1,
+} from "./body.js";
+export {
   base64UrlDecode,
   base64UrlDecodeString,
   base64UrlEncode,
@@ -38,6 +47,15 @@ export {
 } from "./health.js";
 export { createSortableId, parseSortableId, type SortableIdOptions } from "./ids.js";
 export {
+  type AcquireLeaseOptions,
+  acquireLease,
+  LEASE_MIGRATION_SQL,
+  type Lease,
+  type LeaseD1Like,
+  type WithLeaseResult,
+  withLease,
+} from "./lease.js";
+export {
   createLogger,
   type EdgeLogger,
   type LoggerOptions,
@@ -45,6 +63,8 @@ export {
   type LogRecord,
 } from "./logger.js";
 export {
+  type BlockCrossOriginWritesOptions,
+  blockCrossOriginWrites,
   requestIdMiddleware,
   type SecurityHeadersOptions,
   type StrictCorsOptions,
@@ -53,3 +73,21 @@ export {
 } from "./middleware.js";
 export { parseEnvFile } from "./preflight.js";
 export { type RequestLoggerOptions, requestLogger } from "./request-log.js";
+export {
+  createScheduledHandler,
+  type ScheduledControllerLike,
+  type ScheduledExecutionContextLike,
+  type ScheduledHandler,
+  type ScheduledHandlerOptions,
+  type ScheduledJob,
+  type ScheduledJobContext,
+  type ScheduledTrigger,
+} from "./scheduled.js";
+export {
+  type CreateSignedTokenInput,
+  createSignedToken,
+  type SignedTokenFailure,
+  type SignedTokenResult,
+  type VerifySignedTokenInput,
+  verifySignedToken,
+} from "./signed-token.js";

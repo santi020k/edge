@@ -1,0 +1,159 @@
+import { EdgeError } from "./errors.js";
+
+/** The bodies of most JSON API requests fit easily; raise it per route for larger payloads. */
+const DEFAULT_MAX_BYTES = 64 * 1024;
+const MAX_REPORTED_ISSUES = 20;
+
+/**
+ * The [Standard Schema](https://standardschema.dev) interface. Zod 4, Valibot, and ArkType schemas implement it, so
+ * `readJsonBody` validates with any of them without depending on one.
+ */
+export interface StandardSchemaV1<Input = unknown, Output = Input> {
+  readonly "~standard": {
+    readonly types?: { readonly input: Input; readonly output: Output } | undefined;
+    readonly validate: (value: unknown) => StandardSchemaResult<Output> | Promise<StandardSchemaResult<Output>>;
+    readonly vendor: string;
+    readonly version: 1;
+  };
+}
+
+export interface StandardSchemaIssue {
+  readonly message: string;
+  readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[] | undefined;
+}
+
+export type StandardSchemaResult<Output> =
+  | { readonly issues?: undefined; readonly value: Output }
+  | { readonly issues: readonly StandardSchemaIssue[] };
+
+export interface ReadBodyOptions {
+  /** Largest body to accept, in bytes. Defaults to 64 KiB. Larger bodies fail with 413 before they are buffered. */
+  maxBytes?: number;
+}
+
+export interface ReadJsonBodyOptions<T> extends ReadBodyOptions {
+  /** Media types to accept besides `application/json`, such as `application/merge-patch+json`. */
+  contentTypes?: readonly string[];
+  /** Validates the parsed body. Without one, the parsed JSON comes back as `unknown`. */
+  schema?: StandardSchemaV1<unknown, T>;
+}
+
+function resolveMaxBytes(options: ReadBodyOptions | undefined): number {
+  const maxBytes = options?.maxBytes ?? DEFAULT_MAX_BYTES;
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
+    throw new RangeError("maxBytes must be a positive integer");
+  }
+  return maxBytes;
+}
+
+function tooLarge(maxBytes: number): EdgeError {
+  return new EdgeError("Request body is too large", { code: "body_too_large", details: { maxBytes }, status: 413 });
+}
+
+/**
+ * Reads a request body into memory, stopping as soon as it passes `maxBytes`, and checks a declared
+ * `Content-Length` first. Use it wherever the raw bytes matter, such as webhook signatures, so a client cannot make the
+ * Worker buffer an unbounded body. The stream can be read once: read the body through this or through Hono, not both.
+ */
+export async function readBodyBytes(request: Request, options?: ReadBodyOptions): Promise<Uint8Array> {
+  const maxBytes = resolveMaxBytes(options);
+  const declared = request.headers.get("Content-Length");
+  if (declared !== null && /^\d+$/u.test(declared) && Number(declared) > maxBytes) {
+    throw tooLarge(maxBytes);
+  }
+  const reader = request.body?.getReader();
+  if (!reader) {
+    return new Uint8Array(0);
+  }
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try {
+        // biome-ignore lint/performance/noAwaitInLoops: a stream yields each chunk only after the previous read.
+        chunk = await reader.read();
+      } catch (error) {
+        throw new EdgeError("Request body could not be read", { cause: error, code: "invalid_body", status: 400 });
+      }
+      if (chunk.done) {
+        break;
+      }
+      const value: unknown = chunk.value;
+      if (!(value instanceof Uint8Array)) {
+        await reader.cancel().catch(() => undefined);
+        throw new EdgeError("Request body could not be read", { code: "invalid_body", status: 400 });
+      }
+      length += value.byteLength;
+      if (length > maxBytes) {
+        // A failed cancel must not replace the 413 that the client needs to see.
+        await reader.cancel().catch(() => undefined);
+        throw tooLarge(maxBytes);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+function mediaTypeOf(request: Request): string | undefined {
+  return request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() || undefined;
+}
+
+function formatPath(path: StandardSchemaIssue["path"]): string {
+  if (!path || path.length === 0) {
+    return "";
+  }
+  return path.map((segment) => String(typeof segment === "object" ? segment.key : segment)).join(".");
+}
+
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
+
+/**
+ * Reads, parses, and optionally validates a JSON request body, with the same errors in every app:
+ * 415 `unsupported_media_type`, 413 `body_too_large`, and 400 `empty_body`, `invalid_body`, `invalid_json`, or
+ * `invalid_request`. A schema failure lists up to 20 issues as `{ path, message }` in `details.issues`.
+ *
+ * With Hono, pass `c.req.raw`.
+ */
+export async function readJsonBody<T = unknown>(request: Request, options: ReadJsonBodyOptions<T> = {}): Promise<T> {
+  const accepted = new Set(["application/json", ...(options.contentTypes ?? []).map((type) => type.toLowerCase())]);
+  const mediaType = mediaTypeOf(request);
+  if (!mediaType || !accepted.has(mediaType)) {
+    throw new EdgeError("Send the request body as JSON", { code: "unsupported_media_type", status: 415 });
+  }
+  const bytes = await readBodyBytes(request, options);
+  if (bytes.byteLength === 0) {
+    throw new EdgeError("Request body is empty", { code: "empty_body", status: 400 });
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(strictUtf8.decode(bytes));
+  } catch (error) {
+    throw new EdgeError("Request body is not valid JSON", { cause: error, code: "invalid_json", status: 400 });
+  }
+  if (!options.schema) {
+    return parsed as T;
+  }
+  const result = await options.schema["~standard"].validate(parsed);
+  if (result.issues) {
+    throw new EdgeError("Request body is invalid", {
+      code: "invalid_request",
+      details: {
+        issues: result.issues
+          .slice(0, MAX_REPORTED_ISSUES)
+          .map((issue) => ({ message: issue.message, path: formatPath(issue.path) })),
+      },
+      status: 400,
+    });
+  }
+  return result.value;
+}

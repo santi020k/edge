@@ -162,6 +162,19 @@ describe("signed object tokens", () => {
     );
   });
 
+  it("still accepts tokens issued before edge-r2 used edge-core's signed tokens", async () => {
+    const exp = Math.floor(clock.now() / 1000) + 60;
+    const payload = base64UrlEncode(JSON.stringify({ action: "read", exp, key: "media/u1/a.png" }));
+    const signature = await hmacSha256Base64Url(secret, `edge-r2:${payload}`);
+    const claims = await verifySignedObjectToken({
+      expectedAction: "read",
+      now,
+      secret,
+      token: `${payload}.${signature}`,
+    });
+    assert.deepEqual(claims, { action: "read", exp, key: "media/u1/a.png" });
+  });
+
   it("expires exactly at exp and validates issuance parameters", async () => {
     const token = await issue();
     const verifyAt = (ms: number) => verifySignedObjectToken({ expectedAction: "read", now: () => ms, secret, token });

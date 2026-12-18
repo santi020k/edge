@@ -49,6 +49,7 @@ pnpm exec edge-preflight --schema src/env.ts --env-file .dev.vars --ignore-proce
 const workerItems = [
   {
     code: `import {
+  blockCrossOriginWrites,
   createD1SchemaProbe,
   createErrorHandler,
   createHealthRoute,
@@ -67,6 +68,7 @@ app.use("*", requestLogger({ logger: createLogger({ service: "api" }) }));
 app.use("*", requestIdMiddleware());
 app.use("*", securityHeaders());
 app.use("*", (c, next) => strictCors({ allowedOrigins: [c.env.APP_ORIGIN], credentials: true })(c, next));
+app.use("*", (c, next) => blockCrossOriginWrites({ allowedOrigins: [c.env.APP_ORIGIN] })(c, next));
 app.onError(createErrorHandler());
 app.notFound(createNotFoundHandler());
 

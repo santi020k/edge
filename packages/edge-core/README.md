@@ -5,7 +5,10 @@ Web-standard runtime primitives for Hono applications on Cloudflare Workers (als
 - **Web Crypto helpers:** `hmacSha256Hex`, `hmacSha256Base64Url`, `sha256Hex`, `timingSafeEqual`, `hashIdentifier`, `randomToken`, `base64UrlEncode`, `base64UrlDecode`.
 - **Error envelopes:** `EdgeError`, `createErrorHandler`, and `createNotFoundHandler`.
 - **Environment preflight:** `validateEnv` and `formatPreflightReport` (Zod 4), `parseEnvFile`, and the `edge-preflight` CLI for CI and deploy scripts.
-- **Middleware:** `securityHeaders`, `strictCors`, `requestIdMiddleware`.
+- **Middleware:** `securityHeaders`, `strictCors`, `blockCrossOriginWrites` (CSRF), `requestIdMiddleware`.
+- **Request bodies:** `readJsonBody` reads a size-capped JSON body and validates it with any [Standard Schema](https://standardschema.dev) (Zod 4, Valibot, ArkType), with the same 400/413/415 errors in every app. `readBodyBytes` reads raw bytes for webhook signatures.
+- **Signed tokens:** `createSignedToken` and `verifySignedToken` for short-lived, purpose-bound tokens such as OAuth `state`, invitation links, or WebSocket room access.
+- **Scheduled jobs:** `createScheduledHandler` sends each cron trigger to named jobs, and `acquireLease` and `withLease` keep a job from overlapping with itself through D1.
 - **Health checks:** `createHealthRoute` with pluggable dependency probes, and `createD1SchemaProbe` to check that the deployed code and its D1 schema agree.
 - **Structured logging:** `createLogger` with key-based redaction, and `requestLogger` for one record per request.
 - **Sortable IDs:** `createSortableId` and `parseSortableId` for prefixed, time-ordered, ULID-compatible primary keys.
@@ -25,15 +28,17 @@ import {
   createHealthRoute,
   createLogger,
   createNotFoundHandler,
+  blockCrossOriginWrites,
   createSortableId,
   EdgeError,
+  readJsonBody,
   requestIdMiddleware,
   requestLogger,
   securityHeaders,
   strictCors,
 } from "@santi020k/edge-core";
 import { Hono } from "hono";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { envSchema } from "./env";
 
@@ -46,6 +51,7 @@ app.use("*", requestLogger({ logger, skip: (context) => context.req.path === "/h
 app.use("*", requestIdMiddleware());
 app.use("*", securityHeaders({ contentSecurityPolicy: "default-src 'none'" }));
 app.use("*", strictCors({ allowedOrigins: ["https://app.example.com"], credentials: true }));
+app.use("*", blockCrossOriginWrites({ allowedOrigins: ["https://app.example.com"] }));
 app.onError(
   createErrorHandler({
     onError: (_error, context, requestId) => logger.error("unhandled", { path: context.req.path, requestId }),
@@ -68,12 +74,15 @@ app.get(
     version: "1.4.2",
   }),
 );
+
+const NewThing = z.object({ name: z.string().trim().min(1).max(120) });
+
 app.post("/things", async (context) => {
-  const body = await context.req.json<{ name?: string }>();
-  if (!body.name) {
-    throw new EdgeError("Name is required", { code: "invalid_payload", details: { field: "name" }, status: 422 });
+  const { name } = await readJsonBody(context.req.raw, { maxBytes: 16_384, schema: NewThing });
+  if (name.toLowerCase() === "admin") {
+    throw new EdgeError("That name is reserved", { code: "name_reserved", details: { field: "name" }, status: 409 });
   }
-  return context.json({ id: createSortableId({ prefix: "thg" }), name: body.name }, 201);
+  return context.json({ id: createSortableId({ prefix: "thg" }), name }, 201);
 });
 ```
 
@@ -107,6 +116,54 @@ pnpm exec edge-preflight --schema src/env.ts --env-file .dev.vars --ignore-proce
 
 It exits `0` when valid, `1` when invalid, and `2` on a usage or loading error, and `--json` prints `{ ok, service, issues }`. A `.ts` schema module loads through Node's built-in type stripping (Node 22.18+), so it must use erasable syntax only; otherwise point `--schema` at built JavaScript. Env files are read in order, and `process.env` overrides them unless you pass `--ignore-process-env`. Unknown keys are ignored as long as the schema is not `.strict()`. Inside a Worker, call `validateEnv(envSchema, env)` and `formatPreflightReport("api", result)` directly.
 
+### Signed tokens
+
+Sign short-lived claims without storing them, and bind each token to one purpose so it cannot pass for another kind:
+
+```ts
+import { createSignedToken, EdgeError, verifySignedToken } from "@santi020k/edge-core";
+
+const state = await createSignedToken({
+  claims: { returnTo: "/settings" },
+  purpose: "oauth-state",
+  secret: env.STATE_SIGNING_SECRET,
+  ttlSeconds: 600,
+});
+
+// In the OAuth callback:
+const result = await verifySignedToken({ purpose: "oauth-state", secret: env.STATE_SIGNING_SECRET, token: state });
+if (!result.valid) {
+  throw new EdgeError("This sign-in link is no longer valid", { code: `state_${result.reason}`, status: 400 });
+}
+const returnTo = String(result.claims.returnTo);
+```
+
+### Scheduled jobs
+
+Route every cron trigger through one handler. Each job logs its outcome and duration, a failed job does not stop the
+others, and a lease keeps a slow job from overlapping with its next run:
+
+```ts
+import { createLogger, createScheduledHandler, withLease } from "@santi020k/edge-core";
+
+const scheduled = createScheduledHandler<Env>({
+  jobs: [
+    { crons: ["*/15 * * * *"], name: "sync-reports", run: ({ env }) => syncReports(env) },
+    {
+      matches: ({ scheduledTime }) => scheduledTime.getUTCHours() === 5,
+      name: "daily-charges",
+      run: ({ env }) => withLease(env.DB, { name: "cron:daily-charges", ttlSeconds: 900 }, () => postDailyCharges(env)),
+    },
+  ],
+  logger: createLogger({ service: "api" }),
+});
+
+export default { fetch: app.fetch, scheduled } satisfies ExportedHandler<Env>;
+```
+
+Add `LEASE_MIGRATION_SQL` to a D1 migration before the first lease. It creates one `edge_leases` table and is safe to
+apply again.
+
 ## Behavior and limits
 
 - **`timingSafeEqual`** runs in time proportional to the longer input and independent of where the first difference is. Inputs of different lengths always compare unequal; the length itself is not hidden. Strings compare by UTF-8 bytes.
@@ -115,6 +172,11 @@ It exits `0` when valid, `1` when invalid, and `2` on a usage or loading error, 
 - **`validateEnv` / `formatPreflightReport`** report variable names and Zod messages only. As a safeguard, if a message contains the offending string value (4+ characters), that value is replaced with `[REDACTED]`. Avoid custom messages that embed other secrets.
 - **`createLogger`** redacts values whose **key** matches `secret`, `token`, `password`, `passwd`, `authorization`, `cookie`, `credential`, `session`, `jwt`, `api_key`, `access_key`, `private_key`, or `signature` (case-insensitive), plus any `redactKeys`. It walks nested objects and arrays up to depth 4. It does **not** inspect string values, so a token embedded in a free-form message is logged as-is. `Error` instances serialize as `{}`; log the fields you need explicitly.
 - **`strictCors`** allows exact origins only (case-insensitive) and reflects the caller origin instead of emitting `*`. Configuring `"*"` together with `credentials: true` throws at startup. `Vary: Origin` is appended to every response. It answers every `OPTIONS` request itself: `204` for allowed origins, `403` otherwise.
+- **`blockCrossOriginWrites`** lets `GET`, `HEAD`, and `OPTIONS` through. Every other method needs an `Origin` that is the API's own or in `allowedOrigins` (exact, case-insensitive), or it fails with `403 cross_origin_request`. A write without `Origin` fails with `403 origin_required` unless `allowMissingOrigin` is on, and fails with `cross_origin_request` whenever `Sec-Fetch-Site` says it came from another site. A write with a body, or with a `Content-Type`, must declare `application/json` (or one of `contentTypes`), or it fails with `415 unsupported_media_type`. `"*"` and `"null"` origins throw at startup. Register `createErrorHandler` so these become JSON envelopes.
+- **`readJsonBody`** requires a JSON `Content-Type` (`415 unsupported_media_type`), refuses bodies over `maxBytes` (default 64 KiB) from `Content-Length` or while streaming (`413 body_too_large`, with `details.maxBytes`), and fails with `400 empty_body`, `invalid_body`, `invalid_json` (including invalid UTF-8), or `invalid_request`. Schema failures list up to 20 `{ path, message }` pairs in `details.issues`, such as `{ path: "items.0.name" }`. It consumes the request stream, so do not also call `context.req.json()`. **`readBodyBytes`** applies the same limit and returns the raw bytes, which webhook signatures need.
+- **`createSignedToken` / `verifySignedToken`** sign `<payload>.<signature>` (both base64url) with HMAC-SHA256 over `purpose:payload`, and add an `exp` claim in Unix seconds, which callers may not set. Claims are signed, not encrypted. Verification compares signatures in constant time, never throws for a bad token, and resolves `{ valid: false, reason }` with `malformed`, `invalid` (wrong secret or purpose, or edited claims), or `expired` (at `exp` exactly). Tokens over 8 KiB are `malformed`. Purposes are 1-64 characters from letters, digits, and `. _ : -`.
+- **`createScheduledHandler`** runs every job whose `crons` lists the trigger or whose `matches` accepts it, in order. It logs `scheduled_job_completed` or `scheduled_job_failed` with `job`, `cron`, `durationMs`, and for failures `errorName` and `errorMessage`, so keep secrets out of error messages. If any job fails, it rejects with an `AggregateError` after the others finish, so Cloudflare records the run as failed. A trigger that matches no job rejects and logs `scheduled_no_job`. Job names must be unique, and each job needs `crons` or `matches`.
+- **`acquireLease`** claims a free or lapsed lease with one `INSERT … ON CONFLICT … DO UPDATE … WHERE` statement, so two Workers never both get it, and resolves `null` while it is held. `expiresAt` is in Unix milliseconds. `renew` and `release` only act while the caller still holds the lease and resolve `false` once someone else may hold it. **`withLease`** releases the lease even when the task throws, ignores a failed release (the lease lapses after `ttlSeconds`), and resolves `{ acquired: false }` without running the task while the lease is held.
 - **`securityHeaders`** sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, optional `Content-Security-Policy`, and `Strict-Transport-Security` (HTTPS requests only).
 - **`createHealthRoute`** responds with `Cache-Control: no-store`, `200` when every probe is healthy and `503` otherwise. A probe that throws is reported as `probe_failed`.
 - **`requestLogger`** logs one `request` record per request with `method`, `path`, `status`, `durationMs`, and, when present, `requestId`, `cfRay`, and `colo`. The query string, headers, and bodies are never logged. Status 500 and above logs at `error`, 400 and above at `warn`. Register it before `requestIdMiddleware` so the record carries the request ID.
