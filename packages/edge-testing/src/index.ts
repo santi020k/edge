@@ -7,6 +7,12 @@ export {
   type MockD1Database,
 } from "./d1.js";
 export {
+  createMockDurableObjectState,
+  type DurableObjectStateLike,
+  type DurableObjectStorageLike,
+  type MockDurableObjectState,
+} from "./durable-object.js";
+export {
   createFetchMock,
   createTestClock,
   type FetchMock,
@@ -14,6 +20,21 @@ export {
   type RecordedRequest,
   type TestClock,
 } from "./http.js";
+export {
+  createMockKvNamespace,
+  type KvNamespaceLike,
+  type KvPutOptionsLike,
+  type MockKvNamespace,
+} from "./kv.js";
+export { applyD1Migrations, type D1Migration, readD1Migrations } from "./migrations.js";
+export {
+  createEs256TestSigner,
+  type Es256TestSigner,
+  type MockResendEmails,
+  type MockTurnstileOptions,
+  mockResendEmails,
+  mockTurnstileSiteverify,
+} from "./providers.js";
 export {
   createMockR2Bucket,
   type MockR2Bucket,

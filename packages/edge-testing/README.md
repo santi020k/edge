@@ -1,11 +1,16 @@
 # `@santi020k/edge-testing`
 
-Zero-dependency Node.js 22+ test fixtures for Cloudflare Workers and Hono code. This is the only `@santi020k/edge-*` package that imports Node built-ins (`node:sqlite`); use it in tests, never in Worker code.
+Zero-dependency Node.js 22+ test fixtures for Cloudflare Workers and Hono code. This is the only `@santi020k/edge-*` package whose runtime code imports Node built-ins (`node:sqlite`, `node:fs`); use it in tests, never in Worker code.
 
 - `createMockD1Database()`: Real in-memory SQLite database (`node:sqlite`) behind a D1-shaped API: `prepare`, `bind`, `first`, `all`, `run`, `batch` (wrapped in a transaction), and `exec`. Call `close()` when done.
 - `createMockR2Bucket()`: In-memory bucket with `put`, `get`, `head`, `delete`, `list` (prefix, limit, cursor; binary key order), HTTP/custom metadata, SHA-256-derived ETags, and `setUploadedAt` for age-based tests.
 - `createFetchMock(handler)`: A `fetch` replacement that records every request (`method`, `url`, lowercase `headers`, text `body`) in `calls` and answers with your single handler function.
 - `createTestClock()`: Deterministic clock (`now`, `date`, `advance`, `set`) for rate-limit windows, replay checks, and token expiry.
+- `readD1Migrations(dir)` and `applyD1Migrations(db, migrations)`: Apply a Wrangler `migrations/` directory (or inline SQL) to the mock D1 the way `wrangler d1 migrations apply` does, in name order and once each, recording names in `d1_migrations`.
+- `createMockKvNamespace({ now })`: In-memory KV with `get`, `put` (`expirationTtl`, `expiration`, `metadata`), `delete`, and paginated `list`, enforcing KV's key-size and 60-second minimum expiry rules against your clock. `dump()` returns the live entries.
+- `createMockDurableObjectState()`: Durable Object state with structured-clone `storage` (`get`, `put`, `delete`, `deleteAll`) and one alarm slot (`setAlarm`, `getAlarm`, `deleteAlarm`), for unit-testing Durable Object classes.
+- `mockTurnstileSiteverify(options)` and `mockResendEmails()`: Ready-made `createFetchMock` handlers for Turnstile `siteverify` and Resend `POST /emails`. Both answer 404 to any other URL, so unexpected calls fail loudly; `mockResendEmails().sent` holds the parsed request bodies.
+- `createEs256TestSigner()`: A P-256 key pair that signs compact ES256 JWS, for testing verifiers that accept a trusted public key, such as StoreKit payloads with `@santi020k/edge-apple`'s `trustedPublicKey`.
 
 ## Install
 
@@ -32,6 +37,27 @@ console.log(mock.calls[0]?.url);
 db.close();
 ```
 
+Run your real migrations, then exercise a Worker route against providers that never touch the network:
+
+```ts
+import {
+  applyD1Migrations,
+  createFetchMock,
+  createMockD1Database,
+  mockTurnstileSiteverify,
+  readD1Migrations,
+} from "@santi020k/edge-testing";
+
+const db = createMockD1Database();
+await applyD1Migrations(db, await readD1Migrations("migrations"));
+
+const turnstile = createFetchMock(mockTurnstileSiteverify({ hostname: "app.example.com" }));
+const app = createApp({ fetcher: turnstile.fetch });
+const response = await app.request("/contact", { method: "POST" }, { DB: db, TURNSTILE_SECRET: "test" });
+assert.equal(response.status, 201);
+assert.equal(turnstile.calls.length, 1);
+```
+
 ## Fidelity limits
 
-These are fixtures, not emulators. Known differences from Cloudflare: D1 `meta` only reports `changes` and `last_row_id` (and only from `run()`); objects bound to SQL are JSON-stringified instead of rejected; `first(column)` returns `null` for a missing column instead of throwing; R2 `list` does not support `delimiter`; the fetch mock has no routing, so branch inside your handler.
+These are fixtures, not emulators. Known differences from Cloudflare: D1 `meta` only reports `changes` and `last_row_id` (and only from `run()`); objects bound to SQL are JSON-stringified instead of rejected; `first(column)` returns `null` for a missing column instead of throwing; R2 `list` does not support `delimiter`; the fetch mock has no routing, so branch inside your handler. KV is strongly consistent here, unlike real KV, and has no write-rate limit. Durable Object state runs no alarms by itself and has no input or output gates; call `alarm()` from the test.
