@@ -33,26 +33,44 @@ Use `pnpm commit` for Conventional Commits. All seven publishable packages share
 
 ## Releasing
 
-Describe every change that package consumers can observe with a change file in [`.changeset`](.changeset):
+Releases are automatic. Describe every change that package consumers can observe with a change file in
+[`.changeset`](.changeset), in the same pull request as the change:
 
 ```sh
 quality release add minor -p @santi020k/edge-guard -m "What changed and how to adopt it"
 quality release status
 ```
 
-Prepare a release from an up-to-date `main` on a `release/v<semver>` branch:
+The seven packages share one version, so one change file moves all of them. The **Release** workflow does the rest:
 
-```sh
-pnpm release:version   # bumps the fixed group, writes each package's CHANGELOG.md, removes the used change files
-pnpm verify
-pnpm release:pack
-```
+1. On each pull request, its summary shows what merging would release.
+2. After each merge to `main`, it applies the pending change files on `release/next`: the new version in every
+   `package.json`, each package's `CHANGELOG.md`, and the lockfile. It opens or updates the release pull request and
+   starts CI on that branch.
+3. Merging the release pull request publishes the version. The workflow runs `pnpm verify` on the merged commit,
+   publishes the exact tarballs to npm through trusted publishing in the `production` environment, waits until npm
+   serves them, then creates the annotated `v<version>` tag and the GitHub Release.
 
-Merging the `release/v<semver>` pull request starts `Release packages`, which verifies the merged commit, publishes the
-exact tarballs to npm through trusted publishing in the `production` environment, then creates the `v<semver>` tag and
-the GitHub Release.
+Never create, move, or delete a version tag by hand. When a run stops partway, run the workflow again: Quality reads the
+tag, the GitHub Release, and npm first, and continues from what already exists.
 
-npm trusted publishing can only publish a new version of a package that already exists, so each package's first
-version is published by hand (`pnpm --filter './packages/*' publish --access public`). After that, configure this
-trusted publisher on every package: owner `santi020k`, repository `edge`, workflow `release-package.yml`, environment
-`production`.
+### One-time setup
+
+- In **Settings → Actions → General**, allow GitHub Actions to create pull requests, so the workflow can open the release
+  pull request. A fine-grained `RELEASE_TOKEN` secret with write access to contents and pull requests works instead, and
+  also starts every pull request workflow on the release pull request.
+- npm trusted publishing can publish a new version of a package, but cannot create the package. Until npm has every
+  package, the **Plan the release** job stops with "First npm publish needed". Signed in to npm as an owner of the
+  `@santi020k` scope, publish the version that the release pull request prepared, from the merged commit:
+
+  ```sh
+  git switch main && git pull --ff-only
+  pnpm install --frozen-lockfile
+  pnpm --filter './packages/*' run build
+  pnpm --filter './packages/*' publish --access public
+  ```
+
+  Then run the Release workflow again. Quality skips the versions that npm already has, and creates the tag and the
+  GitHub Release.
+- On npmjs.com, add this trusted publisher to every package: owner `santi020k`, repository `edge`, workflow `release.yml`,
+  environment `production`.

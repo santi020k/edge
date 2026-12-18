@@ -26,7 +26,7 @@ dependencies:
           - "pnpm-workspace.yaml"
 
 release:
-  - head-branch: ["release/v*"]
+  - head-branch: ["release/next"]
 
 skip-changelog:
   - head-branch: ["chore/*", "ci/*", "docs/*", "test/*"]

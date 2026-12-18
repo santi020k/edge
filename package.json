@@ -28,7 +28,6 @@
     "pre-commit": "lint-staged --hide-unstaged",
     "pre-push": "pnpm run verify",
     "release:pack": "pnpm --filter './packages/*' pack --dry-run",
-    "release:version": "quality release version",
     "test": "pnpm --recursive --if-present run test",
     "test:e2e": "pnpm --filter @santi020k/edge-website run test:e2e",
     "test:e2e:built": "pnpm --filter @santi020k/edge-website run test:e2e:built",

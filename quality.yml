@@ -64,6 +64,9 @@ tasks:
     parser: santi-og-json
 release:
   repository: santi020k/edge
+  # GitHub starts no workflow for the release pull request that the Release workflow opens, so Quality starts
+  # these on release/next itself.
+  checks: [ci.yml]
   workspace:
     tag: v{version}
   fixed:
