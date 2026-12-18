@@ -71,7 +71,7 @@ Run the documentation website locally:
 pnpm dev:website
 ```
 
-Install the pinned Quality CLI (`4.0.1`) hooks and run the complete verification gate before handoff:
+Install the pinned Quality CLI (`4.1.0`) hooks and run the complete verification gate before handoff:
 
 ```sh
 pnpm hooks:install

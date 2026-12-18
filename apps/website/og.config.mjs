@@ -42,26 +42,26 @@ export default definePresetConfig({
           <path d="m126 214-34 28"/>
           <path d="m204 214 34 28"/>
         </g>
-        <g font-family="Inter" font-size="10" font-weight="700" letter-spacing="1.1">
-          <g transform="translate(18 22)">
-            <rect width="126" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
-            <text x="16" y="34" fill="${theme.foreground}">EDGE CORE</text>
-            <text x="16" y="58" fill="${theme.muted}" font-size="8.5">PREFLIGHT · CORS · HEALTH</text>
+        <g font-family="Inter" font-size="10" font-weight="700" letter-spacing="1.0">
+          <g transform="translate(14 22)">
+            <rect width="134" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
+            <text x="14" y="34" fill="${theme.foreground}">EDGE CORE</text>
+            <text x="14" y="58" fill="${theme.muted}" font-size="8">PREFLIGHT · CORS</text>
           </g>
-          <g transform="translate(186 22)">
-            <rect width="126" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
-            <text x="16" y="34" fill="${theme.foreground}">EDGE GUARD</text>
-            <text x="16" y="58" fill="${theme.muted}" font-size="8.5">HMAC LIMITS · TURNSTILE</text>
+          <g transform="translate(182 22)">
+            <rect width="134" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
+            <text x="14" y="34" fill="${theme.foreground}">EDGE GUARD</text>
+            <text x="14" y="58" fill="${theme.muted}" font-size="8">HMAC · TURNSTILE</text>
           </g>
-          <g transform="translate(18 236)">
-            <rect width="126" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
-            <text x="16" y="34" fill="${theme.foreground}">R2 · APPLE</text>
-            <text x="16" y="58" fill="${theme.muted}" font-size="8.5">MEDIA · JWS · APNS</text>
+          <g transform="translate(14 236)">
+            <rect width="134" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
+            <text x="14" y="34" fill="${theme.foreground}">R2 · APPLE</text>
+            <text x="14" y="58" fill="${theme.muted}" font-size="8">MEDIA · JWS · APNS</text>
           </g>
-          <g transform="translate(186 236)">
-            <rect width="126" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
-            <text x="16" y="34" fill="${theme.foreground}">BILLING D1</text>
-            <text x="16" y="58" fill="${theme.muted}" font-size="8.5">WEBHOOKS · ENTITLEMENTS</text>
+          <g transform="translate(182 236)">
+            <rect width="134" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
+            <text x="14" y="34" fill="${theme.foreground}">BILLING D1</text>
+            <text x="14" y="58" fill="${theme.muted}" font-size="8">WEBHOOKS · LEDGER</text>
           </g>
         </g>
         <rect x="115" y="120" width="100" height="100" rx="24" fill="#11223a" stroke="${accent}" stroke-width="3"/>
