@@ -86,7 +86,7 @@
     "@types/node": "catalog:",
     "hono": "catalog:",
     "publint": "catalog:",
-    "typescript": "catalog:",
+    "typescript-7": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {
