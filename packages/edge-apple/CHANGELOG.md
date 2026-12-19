@@ -1,5 +1,15 @@
 # @santi020k/edge-apple
 
+## 0.4.0
+
+### Minor Changes
+
+- `sendApnsNotification` reports `BadDeviceToken` and `DeviceTokenNotForTopic` as `rejected` instead of `invalid_token`, so `decideApnsRetry` no longer deletes device tokens when the cause is a wrong `topic` or `sandbox` setting that affects every token. Only 410 `Unregistered` drops a token. ([770ccfb](https://github.com/santi020k/edge/commit/770ccfb8719efa870c2a22295474a4bdb98478dc))
+
+### Patch Changes
+
+- Updated dependency: @santi020k/edge-core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

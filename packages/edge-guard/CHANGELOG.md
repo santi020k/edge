@@ -1,5 +1,11 @@
 # @santi020k/edge-guard
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependency: @santi020k/edge-core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @santi020k/edge-core
 
+## 0.4.0
+
+### Minor Changes
+
+- Add readJsonBody and readBodyBytes for size-capped JSON and webhook bodies with Standard Schema validation and one 400/413/415 error shape, blockCrossOriginWrites to refuse cross-site writes (CSRF), createSignedToken and verifySignedToken for purpose-bound expiring tokens, createScheduledHandler to route cron triggers to named jobs, and acquireLease and withLease with LEASE_MIGRATION_SQL so a job never overlaps with itself. Add LEASE_MIGRATION_SQL to a D1 migration before using leases. ([9bcd476](https://github.com/santi020k/edge/commit/9bcd476ac0330d56f04371ef6598072c591276ef))
+
 ## 0.3.0
 
 ### Minor Changes
