@@ -3,6 +3,26 @@
 Until 0.5.0 each area shipped as its own package (`@santi020k/edge-core`, `@santi020k/edge-guard`, and so on). Their
 history is kept below under each version, grouped by the subpath that now holds the code.
 
+## 0.5.0
+
+### Minor Changes
+
+- `@santi020k/edge/apple`: Add createAppStoreConnectTokenGenerator for cached ES256 App Store Connect and StoreKit Server API bearer JWTs, and add createAppleIdJwksCache and verifyAppleIdentityToken for Sign in with Apple RS256 identity-token verification with SHA-256 nonce matching. Accept escaped newline sequences in .p8 private key secrets. ([e1e6310](https://github.com/santi020k/edge/commit/e1e6310a47b2cf7ec8788b19c0a82d2652ff0c7c))
+
+- Add @santi020k/edge/ai for Workers AI: translateText (M2M100, resolves null instead of throwing), generateText (chat models with instructions kept apart from data), checkContent (yes/no content checks that answer unknown on failure), redactContactDetails and truncateGraphemes, and createAiCache with aiCacheKey and AI_CACHE_MIGRATION_SQL to reuse model output from D1 until the model, prompt, or input changes. ([e1e6310](https://github.com/santi020k/edge/commit/e1e6310a47b2cf7ec8788b19c0a82d2652ff0c7c))
+
+- Add @santi020k/edge/push with SSRF-safe browser push endpoint checks (isAllowedWebPushEndpoint), RFC 8292 VAPID ES256 signing (createVapidTokenGenerator), pure Web Crypto RFC 8291 aes128gcm payload encryption (encryptWebPushPayload), Web Push delivery (sendWebPushNotification), Android FCM HTTP v1 delivery with 401 token refresh (createFcmClient, sendFcmNotification), and exponential retry decisions (decidePushRetry). ([e1e6310](https://github.com/santi020k/edge/commit/e1e6310a47b2cf7ec8788b19c0a82d2652ff0c7c))
+
+- `@santi020k/edge/guard`: Add verifyHmacSha256Signature, verifyMetaWebhook, and verifyMetaWebhookChallenge for constant-time raw-body X-Hub-Signature-256 verification and Meta/WhatsApp/Instagram webhook subscription handshakes. ([e1e6310](https://github.com/santi020k/edge/commit/e1e6310a47b2cf7ec8788b19c0a82d2652ff0c7c))
+
+- `@santi020k/edge/core`: Add idempotencyKeys, Hono middleware that runs a request with an Idempotency-Key header once and replays its stored response to every retry within the TTL, refuses a reused key with a different request (422) or one still running (409), and releases the key after a 5xx or thrown error. Add IDEMPOTENCY_MIGRATION_SQL to a D1 migration first. ([e1e6310](https://github.com/santi020k/edge/commit/e1e6310a47b2cf7ec8788b19c0a82d2652ff0c7c))
+
+- `@santi020k/edge/push`: Add createPushSubscriptionStore and PUSH_SUBSCRIPTIONS_MIGRATION_SQL: one D1 table for a user's Web Push, FCM, and APNs devices, and notifySubject to send one notification to all of them, remove the ones the provider reports dead, and return the other failures for decidePushRetry. Add PUSH_SUBSCRIPTIONS_MIGRATION_SQL to a D1 migration first. ([e1e6310](https://github.com/santi020k/edge/commit/e1e6310a47b2cf7ec8788b19c0a82d2652ff0c7c))
+
+- `@santi020k/edge/core`: Add createSecretVault (AES-256-GCM encryption at rest with HKDF-SHA-256, optional AAD tenant binding, and key rotation via previousSecrets and reseal), hashPassword and verifyPassword (Workers-compatible 100,000-iteration PBKDF2-SHA256), safeFetch and parseRetryAfterMs (Workers-safe outbound HTTP with redirect blocking, timeouts, host allowlists, and bounded retries), and createJwksCache and verifyJwksJwt (Web Crypto RS256/ES256 remote JWKS verification). Widen hmacSha256Bytes, hmacSha256Hex, and hmacSha256Base64Url to accept raw Uint8Array payloads. ([e1e6310](https://github.com/santi020k/edge/commit/e1e6310a47b2cf7ec8788b19c0a82d2652ff0c7c))
+
+- Replace the eight runtime packages with one `@santi020k/edge` package that exports each area as a subpath: `@santi020k/edge/core`, `/guard`, `/email`, `/r2`, `/apple`, `/billing`, `/push`, and `/ai`. Install `@santi020k/edge` and change imports such as `from "@santi020k/edge-core"` to `from "@santi020k/edge/core"`; the APIs are unchanged. `hono` stays a peer dependency and `zod` becomes an optional peer, used only for types. Test fixtures stay in `@santi020k/edge-testing`. The `@santi020k/edge-*` runtime packages were never published to npm. ([e1e6310](https://github.com/santi020k/edge/commit/e1e6310a47b2cf7ec8788b19c0a82d2652ff0c7c))
+
 ## 0.4.0
 
 ### `@santi020k/edge/core` (was `@santi020k/edge-core`)
