@@ -29,11 +29,17 @@ export {
 export { applyD1Migrations, type D1Migration, readD1Migrations } from "./migrations.js";
 export {
   createEs256TestSigner,
+  createRs256TestSigner,
+  createVapidTestKeyPair,
+  createWebPushTestSubscription,
   type Es256TestSigner,
   type MockResendEmails,
   type MockTurnstileOptions,
   mockResendEmails,
   mockTurnstileSiteverify,
+  type Rs256TestSigner,
+  type VapidTestKeyPair,
+  type WebPushTestSubscription,
 } from "./providers.js";
 export {
   createMockR2Bucket,

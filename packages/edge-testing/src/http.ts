@@ -1,5 +1,6 @@
 export interface RecordedRequest {
   body: string | null;
+  bodyBytes: Uint8Array | null;
   headers: Record<string, string>;
   method: string;
   url: string;
@@ -13,6 +14,8 @@ export interface FetchMock {
   reset: () => void;
 }
 
+const decoder = new TextDecoder();
+
 export function createFetchMock(handler: FetchMockHandler): FetchMock {
   const calls: RecordedRequest[] = [];
 
@@ -22,9 +25,12 @@ export function createFetchMock(handler: FetchMockHandler): FetchMock {
     request.headers.forEach((value, key) => {
       headers[key.toLowerCase()] = value;
     });
-    const body = request.method === "GET" || request.method === "HEAD" ? null : await request.text();
+    const hasBody = request.method !== "GET" && request.method !== "HEAD";
+    const bodyBytes = hasBody ? new Uint8Array(await request.arrayBuffer()) : null;
+    const body = bodyBytes === null ? null : decoder.decode(bodyBytes);
     const recorded: RecordedRequest = {
       body,
+      bodyBytes,
       headers,
       method: request.method,
       url: request.url,

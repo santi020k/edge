@@ -1,16 +1,18 @@
 # `@santi020k/edge-testing`
 
-Zero-dependency Node.js 22+ test fixtures for Cloudflare Workers and Hono code. This is the only `@santi020k/edge-*` package whose runtime code imports Node built-ins (`node:sqlite`, `node:fs`); use it in tests, never in Worker code.
+Zero-dependency Node.js 22+ test fixtures for Cloudflare Workers and Hono code. Unlike `@santi020k/edge`, its runtime code imports Node built-ins (`node:sqlite`, `node:fs`); use it in tests, never in Worker code.
 
 - `createMockD1Database()`: Real in-memory SQLite database (`node:sqlite`) behind a D1-shaped API: `prepare`, `bind`, `first`, `all`, `run`, `batch` (wrapped in a transaction), and `exec`. Call `close()` when done.
 - `createMockR2Bucket()`: In-memory bucket with `put`, `get`, `head`, `delete`, `list` (prefix, limit, cursor; binary key order), HTTP/custom metadata, SHA-256-derived ETags, and `setUploadedAt` for age-based tests.
-- `createFetchMock(handler)`: A `fetch` replacement that records every request (`method`, `url`, lowercase `headers`, text `body`) in `calls` and answers with your single handler function.
+- `createFetchMock(handler)`: A `fetch` replacement that records every request (`method`, `url`, lowercase `headers`, text `body`, and raw `bodyBytes`) in `calls` and answers with your single handler function.
 - `createTestClock()`: Deterministic clock (`now`, `date`, `advance`, `set`) for rate-limit windows, replay checks, and token expiry.
 - `readD1Migrations(dir)` and `applyD1Migrations(db, migrations)`: Apply a Wrangler `migrations/` directory (or inline SQL) to the mock D1 the way `wrangler d1 migrations apply` does, in name order and once each, recording names in `d1_migrations`.
 - `createMockKvNamespace({ now })`: In-memory KV with `get`, `put` (`expirationTtl`, `expiration`, `metadata`), `delete`, and paginated `list`, enforcing KV's key-size and 60-second minimum expiry rules against your clock. `dump()` returns the live entries.
 - `createMockDurableObjectState()`: Durable Object state with structured-clone `storage` (`get`, `put`, `delete`, `deleteAll`) and one alarm slot (`setAlarm`, `getAlarm`, `deleteAlarm`), for unit-testing Durable Object classes.
 - `mockTurnstileSiteverify(options)` and `mockResendEmails()`: Ready-made `createFetchMock` handlers for Turnstile `siteverify` and Resend `POST /emails`. Both answer 404 to any other URL, so unexpected calls fail loudly; `mockResendEmails().sent` holds the parsed request bodies.
-- `createEs256TestSigner()`: A P-256 key pair that signs compact ES256 JWS, for testing verifiers that accept a trusted public key, such as StoreKit payloads with `@santi020k/edge-apple`'s `trustedPublicKey`.
+- `createEs256TestSigner()`: A P-256 key pair that signs compact ES256 JWS (for verifiers given `publicKey`) and exposes `privateKeyPem` (PKCS#8 PEM) for APNs and App Store Connect tests.
+- `createRs256TestSigner({ kid })`: A 2048-bit RSA key pair with `jwks()`, `publicJwk`, `privateKeyPem`, and `sign()` for testing Cloudflare Access, Google Pub/Sub, Sign in with Apple, `verifyJwksJwt`, and Google service account assertions.
+- `createVapidTestKeyPair()` and `createWebPushTestSubscription({ endpoint })`: Real P-256 VAPID keys and a browser push subscription fixture with RFC 8291 `aes128gcm` `decrypt` / `decryptText` helpers.
 
 ## Install
 
