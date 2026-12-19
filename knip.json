@@ -4,23 +4,8 @@
     "apps/website": {
       "entry": ["og.config.mjs", "src/pages/**/*.astro", "tests/**/*.ts"]
     },
-    "packages/edge-core": {
-      "entry": ["src/index.ts", "src/cli/preflight.ts", "tests/**/*.test.ts"]
-    },
-    "packages/edge-guard": {
-      "entry": ["src/index.ts", "tests/**/*.test.ts"]
-    },
-    "packages/edge-email": {
-      "entry": ["src/index.ts", "tests/**/*.test.ts"]
-    },
-    "packages/edge-r2": {
-      "entry": ["src/index.ts", "tests/**/*.test.ts"]
-    },
-    "packages/edge-apple": {
-      "entry": ["src/index.ts", "tests/**/*.test.ts"]
-    },
-    "packages/edge-billing": {
-      "entry": ["src/index.ts", "tests/**/*.test.ts"]
+    "packages/edge": {
+      "entry": ["src/*/index.ts", "src/core/cli/preflight.ts", "tests/**/*.test.ts"]
     },
     "packages/edge-testing": {
       "entry": ["src/index.ts", "tests/**/*.test.ts"]

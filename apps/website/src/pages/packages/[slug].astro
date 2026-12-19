@@ -26,7 +26,9 @@ const outline = headings.filter(({ depth }) => depth === 2 || depth === 3);
 const position = edgePackages.findIndex(({ slug }) => slug === pkg.slug);
 const previous = edgePackages[position - 1];
 const next = edgePackages[position + 1];
-const sourceUrl = `${repositoryUrl}/tree/main/packages/${pkg.slug}`;
+const packageUrl = `${repositoryUrl}/tree/main/packages/${pkg.slug === "testing" ? "edge-testing" : "edge"}`;
+const sourceUrl = pkg.slug === "testing" ? packageUrl : `${packageUrl}/src/${pkg.slug}`;
+const npmName = pkg.slug === "testing" ? pkg.name : "@santi020k/edge";
 ---
 
 <BaseLayout page={packagePage(pkg)} structuredData={packageStructuredData(pkg)}>
@@ -60,10 +62,10 @@ const sourceUrl = `${repositoryUrl}/tree/main/packages/${pkg.slug}`;
           <a href={sourceUrl}><Icon decorative name="code-xml" size="sm" />Source</a>
         </li>
         <li>
-          <a href={`${sourceUrl}/CHANGELOG.md`}><Icon decorative name="rotate-ccw-clock" size="sm" />Changelog</a>
+          <a href={`${packageUrl}/CHANGELOG.md`}><Icon decorative name="rotate-ccw-clock" size="sm" />Changelog</a>
         </li>
         <li>
-          <a href={`https://www.npmjs.com/package/${pkg.name}`}><Icon decorative name="package" size="sm" />npm</a>
+          <a href={`https://www.npmjs.com/package/${npmName}`}><Icon decorative name="package" size="sm" />npm</a>
         </li>
       </ul>
       {outline.length > 0 && (

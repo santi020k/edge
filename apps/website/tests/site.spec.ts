@@ -42,7 +42,7 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
   await pnpmTab.focus();
   await page.keyboard.press("ArrowRight");
   await expect(npmTab).toBeFocused();
-  await expect(page.getByText(`npm install @santi020k/edge-core@${packageVersion}`, { exact: false })).toBeVisible();
+  await expect(page.getByText(`npm install @santi020k/edge@${packageVersion}`, { exact: false })).toBeVisible();
 });
 
 test("navigates docs routes, switches themes, and passes axe-core without overflow", async ({ page }) => {
@@ -86,12 +86,12 @@ test("opens each package guide from the package index", async ({ page }) => {
     );
   }
 
-  await page.getByRole("link", { exact: true, name: "@santi020k/edge-guard" }).click();
-  await expect(page).toHaveURL(/\/packages\/edge-guard\/$/u);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("@santi020k/edge-guard");
+  await page.getByRole("link", { exact: true, name: "@santi020k/edge/guard" }).click();
+  await expect(page).toHaveURL(/\/packages\/guard\/$/u);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("@santi020k/edge/guard");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
-    "https://edge.santi020k.com/packages/edge-guard/",
+    "https://edge.santi020k.com/packages/guard/",
   );
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Packages");
   await expect(page.getByRole("heading", { level: 2, name: "Install" })).toBeVisible();
@@ -103,8 +103,8 @@ test("opens each package guide from the package index", async ({ page }) => {
     await expect(page).toHaveURL(/#choosing-a-rate-limit-store$/u);
   }
 
-  await page.getByRole("link", { name: /Next\s*@santi020k\/edge-email/u }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("@santi020k/edge-email");
+  await page.getByRole("link", { name: /Next\s*@santi020k\/edge\/email/u }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("@santi020k/edge/email");
 });
 
 test("serves branded 404 page with noindex", async ({ page }) => {

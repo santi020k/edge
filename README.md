@@ -37,23 +37,35 @@ D1 database, reviewed SQL migrations, R2 buckets, secrets, webhook signing keys,
 
 ## Packages
 
-| Package                                                      | Responsibility                                                                                                                                                                                                        |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@santi020k/edge-core`](packages/edge-core/README.md)       | Env preflight and the `edge-preflight` CLI, error envelopes, JSON bodies, CSRF checks, signed tokens, cron jobs with D1 leases, `/health` with a D1 schema probe, security headers, CORS, request logs, sortable IDs. |
-| [`@santi020k/edge-guard`](packages/edge-guard/README.md)     | HMAC-hashed rate limits on D1, Durable Objects, KV, or the Rate Limiting binding, Turnstile verification, and Cloudflare Access JWKS middleware.                                                                      |
-| [`@santi020k/edge-email`](packages/edge-email/README.md)     | Resend and localhost memory transports, a local inbox preview, and accessible bilingual (EN/ES) transactional email templates.                                                                                        |
-| [`@santi020k/edge-r2`](packages/edge-r2/README.md)           | Magic-byte upload validation, scoped keys, signed tokens, `no-store` streaming, orphan sweeps, and account-deletion cleanup.                                                                                          |
-| [`@santi020k/edge-apple`](packages/edge-apple/README.md)     | StoreKit 2 transaction, renewal, and App Store Server Notification V2 verification, an App Store Server API client, and APNs signing with retry decisions.                                                            |
-| [`@santi020k/edge-billing`](packages/edge-billing/README.md) | Stripe, Paddle, Lemon Squeezy, and Google Play (Pub/Sub push and Developer API) verification plus an idempotent D1 entitlement ledger.                                                                                |
-| [`@santi020k/edge-testing`](packages/edge-testing/README.md) | SQLite-backed D1 that applies Wrangler migrations, R2, KV, and Durable Object fixtures, Turnstile and Resend mocks, a fetch mock, and a test clock.                                                                   |
+Install one package and import each area from its subpath. Workers bundle only the subpaths they import.
 
-All seven packages share one fixed release version. Sharing these packages never creates a shared backend or shared
-database across applications.
+```sh
+pnpm add @santi020k/edge hono
+pnpm add -D @santi020k/edge-testing
+```
+
+| Import                                                       | Responsibility                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@santi020k/edge/core`](packages/edge/docs/core.md)         | Env preflight and the `edge-preflight` CLI, error envelopes, JSON bodies, CSRF checks, signed tokens, AES-256-GCM secret vault, PBKDF2 passwords, `safeFetch`, JWKS verification, `Idempotency-Key` replay, cron jobs with D1 leases, `/health` probes, security headers, CORS, request logs, sortable IDs. |
+| [`@santi020k/edge/guard`](packages/edge/docs/guard.md)       | HMAC-hashed rate limits on D1, Durable Objects, KV, or the Rate Limiting binding, Turnstile verification, Cloudflare Access JWKS middleware, and constant-time HMAC & Meta/WhatsApp webhooks.                                                                                                               |
+| [`@santi020k/edge/email`](packages/edge/docs/email.md)       | Resend and localhost memory transports, a local inbox preview, and accessible bilingual (EN/ES) transactional email templates.                                                                                                                                                                              |
+| [`@santi020k/edge/r2`](packages/edge/docs/r2.md)             | Magic-byte upload validation, scoped keys, signed tokens, `no-store` streaming, orphan sweeps, and account-deletion cleanup.                                                                                                                                                                                |
+| [`@santi020k/edge/apple`](packages/edge/docs/apple.md)       | StoreKit 2 transaction, renewal, and App Store Server Notification V2 verification, App Store Server & Connect API auth, Sign in with Apple verification, and APNs signing with retry decisions.                                                                                                            |
+| [`@santi020k/edge/billing`](packages/edge/docs/billing.md)   | Stripe, Paddle, Lemon Squeezy, and Google Play (Pub/Sub push and Developer API) verification plus an idempotent D1 entitlement ledger.                                                                                                                                                                      |
+| [`@santi020k/edge/push`](packages/edge/docs/push.md)         | Browser Web Push (VAPID RFC 8292, RFC 8291 `aes128gcm` encryption, SSRF-safe endpoint checks), Android FCM HTTP v1 delivery, exponential push retry decisions, and a D1 subscription store that notifies every device of a user.                                                                            |
+| [`@santi020k/edge/ai`](packages/edge/docs/ai.md)             | Workers AI translation, chat generation, and yes/no content checks that fail soft, contact redaction for prompts, and a D1 cache keyed by a hash of the model and input.                                                                                                                                    |
+| [`@santi020k/edge-testing`](packages/edge-testing/README.md) | Node-only test fixtures, a separate dev dependency: SQLite-backed D1 that applies Wrangler migrations, R2, KV, and Durable Object fixtures, Turnstile and Resend mocks, ES256/RS256/VAPID/Web Push crypto fixtures, a fetch mock, and a test clock.                                                         |
+
+`hono` is a peer dependency; `zod` is an optional peer used only for preflight types. Both packages share one fixed
+release version. Sharing them never creates a shared backend or shared database across applications.
 
 ## Workspace
 
-- `packages/edge-*`: the seven fixed-version ESM packages published to npm under `@santi020k/*`.
-- `apps/website`: Astro 7 + Lumen UI 6 documentation site prepared for `edge.santi020k.com`.
+- `packages/edge`: `@santi020k/edge`, with one folder per subpath in `src/`, its tests in `tests/`, and the guide for
+  each subpath in `docs/`.
+- `packages/edge-testing`: `@santi020k/edge-testing`, the Node-only test fixtures.
+- `apps/website`: Astro 7 + Lumen UI 6 documentation site prepared for `edge.santi020k.com`. Its module pages render
+  the guides in `packages/edge/docs` and the `edge-testing` README.
 
 ## Develop
 
@@ -94,6 +106,8 @@ production dependency audits.
 - R2 helpers verify file magic bytes, `buildScopedObjectKey` rejects path traversal, and protected responses default to
   `Cache-Control: no-store`.
 - StoreKit JWS verification validates the `x5c` chain to a pinned Apple Root CA - G3 (no OCSP revocation check).
+- Web Push enforces an HTTPS browser-provider endpoint allowlist, blocks 3xx redirects (`redirect: "manual"`), and requires RFC 8291 `aes128gcm` encryption whenever a payload is sent.
+- Secret vault encryption uses AES-256-GCM with HKDF-SHA-256 key derivation, fresh random IVs, optional tenant/row AAD binding, and key rotation via `previousSecrets`.
 - D1 SQL migrations are additive constants reviewed and owned by each consuming application.
 
 Report vulnerabilities privately through [SECURITY.md](SECURITY.md).

@@ -70,12 +70,7 @@ release:
   workspace:
     tag: v{version}
   fixed:
-    - - "@santi020k/edge-core"
-      - "@santi020k/edge-guard"
-      - "@santi020k/edge-email"
-      - "@santi020k/edge-r2"
-      - "@santi020k/edge-apple"
-      - "@santi020k/edge-billing"
+    - - "@santi020k/edge"
       - "@santi020k/edge-testing"
   before_publish: []
 deploy:
@@ -89,9 +84,10 @@ deploy:
     website:
       package: "@santi020k/edge-website"
       inputs:
-        - packages/edge-core/package.json
-        - packages/edge-guard/package.json
-        - packages/edge-billing/package.json
+        - packages/edge/package.json
+        - packages/edge/docs/**
+        - packages/edge-testing/package.json
+        - packages/edge-testing/README.md
       build: false
       steps:
         - name: Write the deployed revision

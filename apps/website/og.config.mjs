@@ -12,7 +12,7 @@ import {
 } from "./src/lib/seo.ts";
 
 // Every package shares one version, so the badge follows the released one.
-const packageManifest = "../../packages/edge-core/package.json";
+const packageManifest = "../../packages/edge/package.json";
 const { version } = JSON.parse(readFileSync(new URL(packageManifest, import.meta.url), "utf8"));
 
 export default definePresetConfig({
@@ -33,7 +33,7 @@ export default definePresetConfig({
       data: ({ description, title }) => ({ badge: "Quickstart", description, title, variant: "docs" }),
     }),
     edgeSite.card(packagesPage, {
-      data: ({ description, title }) => ({ badge: "7 packages", description, title, variant: "docs" }),
+      data: ({ description, title }) => ({ badge: "8 modules", description, title, variant: "docs" }),
     }),
     edgeSite.card(boundariesPage, {
       data: ({ description, title }) => ({ badge: "Security model", description, title, variant: "docs" }),

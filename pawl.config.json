@@ -39,7 +39,7 @@
       }
     },
     {
-      "files": ["packages/edge-core/src/logger.ts"],
+      "files": ["packages/edge/src/core/logger.ts"],
       "rules": {
         "no-console": "off"
       }
@@ -54,7 +54,7 @@
     {
       "files": [
         "packages/edge-testing/src/r2.ts",
-        "packages/edge-r2/src/index.ts",
+        "packages/edge/src/r2/index.ts",
         "apps/website/scripts/serve-static.mjs"
       ],
       "rules": {

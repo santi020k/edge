@@ -1,0 +1,179 @@
+# @santi020k/edge
+
+Until 0.5.0 each area shipped as its own package (`@santi020k/edge-core`, `@santi020k/edge-guard`, and so on). Their
+history is kept below under each version, grouped by the subpath that now holds the code.
+
+## 0.4.0
+
+### `@santi020k/edge/core` (was `@santi020k/edge-core`)
+
+#### Minor Changes
+
+- Add readJsonBody and readBodyBytes for size-capped JSON and webhook bodies with Standard Schema validation and one 400/413/415 error shape, blockCrossOriginWrites to refuse cross-site writes (CSRF), createSignedToken and verifySignedToken for purpose-bound expiring tokens, createScheduledHandler to route cron triggers to named jobs, and acquireLease and withLease with LEASE_MIGRATION_SQL so a job never overlaps with itself. Add LEASE_MIGRATION_SQL to a D1 migration before using leases. ([9bcd476](https://github.com/santi020k/edge/commit/9bcd476ac0330d56f04371ef6598072c591276ef))
+
+### `@santi020k/edge/apple` (was `@santi020k/edge-apple`)
+
+#### Minor Changes
+
+- `sendApnsNotification` reports `BadDeviceToken` and `DeviceTokenNotForTopic` as `rejected` instead of `invalid_token`, so `decideApnsRetry` no longer deletes device tokens when the cause is a wrong `topic` or `sandbox` setting that affects every token. Only 410 `Unregistered` drops a token. ([770ccfb](https://github.com/santi020k/edge/commit/770ccfb8719efa870c2a22295474a4bdb98478dc))
+
+### `@santi020k/edge/billing` (was `@santi020k/edge-billing`)
+
+#### Minor Changes
+
+- Add createGoogleServiceAccountTokenSource: cached OAuth access tokens for any Google API scope, such as FCM or Cloud Storage, from a service account key. The Google Play Developer API client now uses it and keeps its own error codes. ([8fd50d9](https://github.com/santi020k/edge/commit/8fd50d94348f140003171bcba272bd716226dbf1))
+
+- The entitlement ledger keeps one state per source (a subscription, purchase token or `originalTransactionId`) in the new `edge_billing_entitlement_sources` table, and a subject has a product while any source grants it. A late event for a replaced Play token, an old subscription or an App Store bundle change no longer removes access another source provides, and at an equal event time an access-ending state wins. New `forgetWebhookEvent` lets a failed handler hand the event back to the provider's retry. The 0.3.0 table `edge_billing_entitlements` is no longer read; the README has a one-line copy statement. The App Store recipe now requires the environment and the user's `appAccountToken`. ([93fc717](https://github.com/santi020k/edge/commit/93fc717090cc46b05a65e4c72a3b291cf4b28788))
+
+## 0.3.0
+
+### `@santi020k/edge/core` (was `@santi020k/edge-core`)
+
+#### Minor Changes
+
+- Add the deploy and observability pieces from the original plan: ([a84e939](https://github.com/santi020k/edge/commit/a84e939d4fea988cf1355b81d2e22eaf4564d501))
+
+  - `edge-preflight` CLI: validates the environment against the Zod schema a module exports (`--schema`), from `process.env` and `.dev.vars`-style files (`--env-file`), and prints variable names and reasons only. `parseEnvFile` is the parser it uses.
+  - `createD1SchemaProbe`: a `/health` probe that fails until the listed tables exist and the expected Wrangler migration is applied. `database` can be a function of the request context, such as `(c) => c.env.DB`.
+  - `requestLogger`: one structured `request` record per request (method, path, status, duration, request ID, `CF-Ray`, colo), never the query string.
+  - `createSortableId` and `parseSortableId`: prefixed, time-ordered, ULID-compatible IDs.
+
+### `@santi020k/edge/guard` (was `@santi020k/edge-guard`)
+
+#### Minor Changes
+
+- Add KV and Durable Object rate-limit stores and the Cloudflare Rate Limiting binding: ([e3fb84b](https://github.com/santi020k/edge/commit/e3fb84bfbbf4a44026cedb415faef62fc956699b))
+
+  - `createKvRateLimitStore` for low-rate limits on long windows.
+  - `createDurableObjectRateLimitStore` with `RateLimitDurableObject`, an exact per-key counter that deletes its bucket with an alarm when the window ends.
+  - `createRateLimitBindingMiddleware` for Cloudflare's `ratelimits` binding.
+
+  All of them hash client keys with your HMAC secret first.
+
+### `@santi020k/edge/email` (was `@santi020k/edge-email`)
+
+#### Minor Changes
+
+- `createEmailPreviewHandler` serves a local inbox viewer for `createLocalMemoryTransport`: a list of captured messages, each message's headers, its HTML in a sandboxed frame, and its plain text. It answers only `localhost`, `127.0.0.1`, and `[::1]`. ([e347091](https://github.com/santi020k/edge/commit/e34709113dc99155bf9db03f0f143eca92a840bf))
+
+### `@santi020k/edge/r2` (was `@santi020k/edge-r2`)
+
+#### Minor Changes
+
+- `deleteOwnerObjects` deletes every object one owner has across namespaces, in bounded batches, for account deletion. It validates the owner and namespaces so a crafted owner ID can never widen the prefix to other owners. ([c210389](https://github.com/santi020k/edge/commit/c21038997eb7d09038e3cf2e9ef015d85a4ccddd))
+
+### `@santi020k/edge/apple` (was `@santi020k/edge-apple`)
+
+#### Minor Changes
+
+- Add `verifyAppStoreServerNotification` for App Store Server Notifications V2, `verifyAppStoreSignedRenewalInfo`, an App Store Server API client (`createAppStoreServerApiClient`) that verifies every signed payload it returns, and `decideApnsRetry` for APNs delivery retries. Verified transactions now also include optional fields such as `appAccountToken`, `purchaseDate` and `type` when Apple sends them. ([b59e36e](https://github.com/santi020k/edge/commit/b59e36eaf62f11b999e8bfcbd52c1650f76dcf15))
+
+### `@santi020k/edge/billing` (was `@santi020k/edge-billing`)
+
+#### Minor Changes
+
+- Add Google Play billing. `verifyGooglePubSubPushRequest` (with `createGoogleJwksCache`) authenticates Pub/Sub push requests, `parseGooglePlayNotification` decodes real-time developer notifications, and `createGooglePlayDeveloperApiClient` reads and acknowledges purchases with a service account. `googlePlaySubscriptionToEntitlement` and `appStoreTransactionToEntitlement` map store state to `upsertEntitlement` input. ([6262945](https://github.com/santi020k/edge/commit/6262945eb1d0ff3c79847f29c1f6a3050da8a98e))
+
+## 0.2.0
+
+### `@santi020k/edge/core` (was `@santi020k/edge-core`)
+
+#### Patch Changes
+
+- Harden the shared primitives: `base64UrlDecode` rejects malformed input, `createErrorHandler` keeps Hono `HTTPException` client errors in the error envelope and survives a throwing `onError` reporter, `EdgeError` accepts a `cause` that is never serialized, logs redact nested arrays and more secret-like keys, env validation messages never echo the offending value, and `strictCors` always sends `Vary: Origin` and compares origins case-insensitively.
+
+- Packages now ship their TypeScript sources, so source maps and go-to-definition resolve to real files.
+
+### `@santi020k/edge/guard` (was `@santi020k/edge-guard`)
+
+#### Minor Changes
+
+- Cache Cloudflare Access signing keys and prune expired rate-limit buckets.
+
+    - `createAccessJwksCache` reuses imported keys for a TTL (300 seconds by default), fetches again on an unknown `kid` after a cooldown, coalesces concurrent fetches and never caches failures. `createCloudflareAccessMiddleware` caches by default, and `verifyCloudflareAccessJwt` accepts a `jwksCache`.
+    - `pruneExpiredRateLimits` deletes expired D1 rate-limit buckets in bounded batches, for a Cron Trigger.
+    - Turnstile rejects tokens over 2048 characters, and the rate limiter rejects invalid limits and windows.
+
+#### Patch Changes
+
+- Packages now ship their TypeScript sources, so source maps and go-to-definition resolve to real files.
+
+### `@santi020k/edge/email` (was `@santi020k/edge-email`)
+
+#### Patch Changes
+
+- `createLocalMemoryTransport` requires a localhost `origin` on every construction, and messages reject header-injection control characters, list separators in a single address, and more than 50 recipients.
+
+- Packages now ship their TypeScript sources, so source maps and go-to-definition resolve to real files.
+
+### `@santi020k/edge/r2` (was `@santi020k/edge-r2`)
+
+#### Patch Changes
+
+- Match complete magic-byte signatures, validate `maxBytes` and token lifetimes, parse signed-token claims defensively, serve only inline-safe content types inline, and chunk orphan deletes to the R2 limit of 1000 keys per request.
+
+- Packages now ship their TypeScript sources, so source maps and go-to-definition resolve to real files.
+
+### `@santi020k/edge/apple` (was `@santi020k/edge-apple`)
+
+#### Minor Changes
+
+- Verify StoreKit 2 JWS `x5c` chains to Apple Root CA - G3 with Web Crypto only. `verifyAppleSignedJws` checks the pinned root fingerprint, the Apple WWDR and leaf marker extensions, every signature in the chain, and certificate validity at the payload `signedDate`, so real App Store transactions verify without a caller-supplied key.
+
+    - **Breaking:** the `publicKey` option of `verifyAppStoreSignedTransaction` is now `trustedPublicKey` and is optional. When given, it must be a P-256 key and the chain is skipped.
+    - A chain that fails validation is rejected with `apple_certificate_invalid` (HTTP 401).
+
+#### Patch Changes
+
+- Packages now ship their TypeScript sources, so source maps and go-to-definition resolve to real files.
+
+### `@santi020k/edge/billing` (was `@santi020k/edge-billing`)
+
+#### Minor Changes
+
+- Ignore out-of-order entitlement events, so a delayed renewal can no longer undo a refund. The entitlement table stores the provider event time and an upsert applies only when its `eventAt` is not older than the stored one.
+
+    - **Breaking:** `upsertEntitlement` requires `eventAt` (epoch milliseconds from the provider event, such as Stripe `created * 1000` or Paddle `occurred_at`) and now returns whether the row changed.
+    - **Breaking:** `BILLING_MIGRATION_SQL` adds `event_at INTEGER NOT NULL` to `edge_billing_entitlements`.
+
+#### Patch Changes
+
+- Packages now ship their TypeScript sources, so source maps and go-to-definition resolve to real files.
+
+## 0.1.0
+
+### `@santi020k/edge/core` (was `@santi020k/edge-core`)
+
+#### Minor Changes
+
+- Initial release.
+
+### `@santi020k/edge/guard` (was `@santi020k/edge-guard`)
+
+#### Minor Changes
+
+- Initial release.
+
+### `@santi020k/edge/email` (was `@santi020k/edge-email`)
+
+#### Minor Changes
+
+- Initial release.
+
+### `@santi020k/edge/r2` (was `@santi020k/edge-r2`)
+
+#### Minor Changes
+
+- Initial release.
+
+### `@santi020k/edge/apple` (was `@santi020k/edge-apple`)
+
+#### Minor Changes
+
+- Initial release.
+
+### `@santi020k/edge/billing` (was `@santi020k/edge-billing`)
+
+#### Minor Changes
+
+- Initial release.

@@ -29,7 +29,7 @@ pnpm dev:website
 pnpm verify
 ```
 
-Use `pnpm commit` for Conventional Commits. All seven publishable packages share one version number under `quality release`.
+Use `pnpm commit` for Conventional Commits. `@santi020k/edge` and `@santi020k/edge-testing` share one version number under `quality release`.
 
 ## Releasing
 
@@ -37,11 +37,12 @@ Releases are automatic. Describe every change that package consumers can observe
 [`.changeset`](.changeset), in the same pull request as the change:
 
 ```sh
-quality release add minor -p @santi020k/edge-guard -m "What changed and how to adopt it"
+quality release add minor -p @santi020k/edge -m '`@santi020k/edge/guard`: what changed and how to adopt it'
 quality release status
 ```
 
-The seven packages share one version, so one change file moves all of them. The **Release** workflow does the rest:
+Both packages share one version, so one change file moves both. Start the message with the subpath it changes,
+such as `` `@santi020k/edge/guard`: ``, so the changelog says where the change is. The **Release** workflow does the rest:
 
 1. On each pull request, its summary shows what merging would release.
 2. After each merge to `main`, it applies the pending change files on `release/next`: the new version in every

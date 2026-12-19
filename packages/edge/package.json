@@ -1,0 +1,107 @@
+{
+  "name": "@santi020k/edge",
+  "version": "0.4.0",
+  "description": "Web Standard Cloudflare Workers and Hono primitives with application-owned state: core middleware, guards, email, R2 media, Apple, billing, push, and Workers AI, one subpath each.",
+  "keywords": [
+    "cloudflare-workers",
+    "hono",
+    "d1",
+    "r2",
+    "workers-ai",
+    "web-push",
+    "storekit",
+    "webhooks"
+  ],
+  "homepage": "https://edge.santi020k.com",
+  "bugs": {
+    "url": "https://github.com/santi020k/edge/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/santi020k/edge.git",
+    "directory": "packages/edge"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Santiago Molina",
+    "url": "https://santi020k.com"
+  },
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./guard": {
+      "types": "./dist/guard/index.d.ts",
+      "import": "./dist/guard/index.js"
+    },
+    "./email": {
+      "types": "./dist/email/index.d.ts",
+      "import": "./dist/email/index.js"
+    },
+    "./r2": {
+      "types": "./dist/r2/index.d.ts",
+      "import": "./dist/r2/index.js"
+    },
+    "./apple": {
+      "types": "./dist/apple/index.d.ts",
+      "import": "./dist/apple/index.js"
+    },
+    "./billing": {
+      "types": "./dist/billing/index.d.ts",
+      "import": "./dist/billing/index.js"
+    },
+    "./push": {
+      "types": "./dist/push/index.d.ts",
+      "import": "./dist/push/index.js"
+    },
+    "./ai": {
+      "types": "./dist/ai/index.d.ts",
+      "import": "./dist/ai/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "edge-preflight": "./dist/core/cli/preflight.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "docs",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check:package": "publint . --strict && attw --pack . --profile esm-only",
+    "clean": "rm -rf dist dist-test",
+    "test": "tsc -p tsconfig.test.json --outDir dist-test && node --test \"dist-test/tests/**/*.test.js\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@santi020k/edge-testing": "workspace:*",
+    "@types/node": "catalog:",
+    "hono": "catalog:",
+    "publint": "catalog:",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "hono": ">=4.13.16 <6",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

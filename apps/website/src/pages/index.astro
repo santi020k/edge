@@ -6,19 +6,19 @@ import { homePage, homeStructuredData } from "../lib/seo";
 
 const installTargets = [
   {
-    code: `pnpm add @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion} hono`,
+    code: `pnpm add @santi020k/edge@${packageVersion} hono`,
     label: "pnpm",
     language: "shell",
     value: "pnpm",
   },
   {
-    code: `npm install @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion} hono`,
+    code: `npm install @santi020k/edge@${packageVersion} hono`,
     label: "npm",
     language: "shell",
     value: "npm",
   },
   {
-    code: `yarn add @santi020k/edge-core@${packageVersion} @santi020k/edge-guard@${packageVersion} hono`,
+    code: `yarn add @santi020k/edge@${packageVersion} hono`,
     label: "Yarn",
     language: "shell",
     value: "yarn",
@@ -35,8 +35,8 @@ import {
   requestLogger,
   securityHeaders,
   strictCors,
-} from "@santi020k/edge-core";
-import { createD1RateLimitStore, createRateLimitMiddleware } from "@santi020k/edge-guard";
+} from "@santi020k/edge/core";
+import { createD1RateLimitStore, createRateLimitMiddleware } from "@santi020k/edge/guard";
 
 const app = new Hono<{ Bindings: { DB: D1Database; RATE_LIMIT_SECRET: string } }>();
 app.use("*", requestLogger({ logger: createLogger({ service: "api" }) }));
@@ -60,7 +60,7 @@ app.use("/contact", (c, next) =>
     value: "worker",
   },
   {
-    code: `import { BILLING_MIGRATION_SQL, createEntitlementLedger, verifyStripeWebhook } from "@santi020k/edge-billing";
+    code: `import { BILLING_MIGRATION_SQL, createEntitlementLedger, verifyStripeWebhook } from "@santi020k/edge/billing";
 
 await verifyStripeWebhook({
   payload: rawBody,
@@ -91,12 +91,13 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
       <p class="eyebrow">Cloudflare Workers · Hono · D1 · R2</p>
       <h1 id="hero-heading">Shared edge policy. Application-owned state.</h1>
       <p class="hero-lead">
-        Seven small Web-Standard packages for Cloudflare Workers and Hono: env preflight, error envelopes, HMAC-hashed
-        rate limits, Turnstile, Resend email, protected R2 uploads, App Store and APNs, and billing entitlements.
+        One Web-Standard package for Cloudflare Workers and Hono, with a subpath per area: env preflight, error
+        envelopes, idempotent writes, AES-GCM vaults, HMAC rate limits, Turnstile, Resend email, protected R2 uploads,
+        App Store and APNs, Web Push and FCM, Workers AI, and billing entitlements.
       </p>
       <div class="hero-actions">
         <ButtonLink href="/quickstart/" variant="primary">Read quickstart</ButtonLink>
-        <ButtonLink href="/packages/" variant="outline">Browse 7 packages</ButtonLink>
+        <ButtonLink href="/packages/" variant="outline">Browse the modules</ButtonLink>
       </div>
       <div class="hero-meta">
         <span>v{packageVersion}</span>
@@ -133,7 +134,7 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
 
   <section class="section" id="packages" aria-labelledby="packages-heading">
     <p class="eyebrow">Modular suite</p>
-    <h2 id="packages-heading" class="section-heading">Seven focused packages, one fixed version</h2>
+    <h2 id="packages-heading" class="section-heading">Eight modules and a test kit, one version</h2>
     <p class="section-intro">
       Adopt only the boundaries a Worker needs. Every runtime package has zero hidden globals and ships strict ESM types
       verified with <code>publint</code> and <code>attw</code>.
@@ -201,7 +202,7 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
       </article>
       <article class="boundary-card">
         <h3>Real SQLite D1 tests</h3>
-        <p><code>@santi020k/edge-testing</code> applies your real Wrangler migrations to in-memory SQLite via Node 22 <code>node:sqlite</code>.</p>
+        <p><code>@santi020k/edge-testing</code>, a separate dev dependency, applies your real Wrangler migrations to in-memory SQLite via Node 22 <code>node:sqlite</code>.</p>
       </article>
     </div>
   </section>

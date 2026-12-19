@@ -14,7 +14,7 @@ import { boundariesPage, boundariesStructuredData } from "../lib/seo";
 
     <h2>What the packages own</h2>
     <ul>
-      <li>Constant-time HMAC comparison, replay windows for timestamped webhooks, and Web Crypto JWT signing/verification.</li>
+      <li>Constant-time HMAC comparison, replay windows for timestamped webhooks, AES-256-GCM vault sealing, RFC 8291 Web Push encryption, and Web Crypto JWT signing/verification.</li>
       <li>Deterministic HTTP header policies (CORS allowlists, HSTS, <code>nosniff</code>, <code>no-store</code>).</li>
       <li>Magic-byte file inspection, path-traversal guards, and idempotent D1 ledger statements.</li>
     </ul>
@@ -22,7 +22,7 @@ import { boundariesPage, boundariesStructuredData } from "../lib/seo";
     <h2>What every application owns</h2>
     <ul>
       <li>Its own Cloudflare D1 database, reviewed SQL migrations, and R2 buckets.</li>
-      <li>Unique HMAC rate-limit secrets, Turnstile keys, Resend keys, APNs `.p8` keys, and webhook signing secrets.</li>
+      <li>Unique HMAC rate-limit secrets, vault keys, Turnstile keys, Resend keys, APNs/VAPID keys, FCM service accounts, and webhook signing secrets.</li>
       <li>Domain authorization rules, product pricing tiers, and customer-facing copy.</li>
     </ul>
 

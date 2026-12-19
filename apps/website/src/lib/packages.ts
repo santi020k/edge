@@ -1,13 +1,13 @@
-import corePackage from "../../../../packages/edge-core/package.json" with { type: "json" };
+import edgePackage from "../../../../packages/edge/package.json" with { type: "json" };
 
-export const packageVersion = corePackage.version;
+export const packageVersion = edgePackage.version;
 
 export interface EdgePackageSummary {
   /** One sentence for search results and link previews, at most 160 characters. */
   description: string;
   exports: readonly string[];
   name: string;
-  /** Route segment for the package's documentation page: `/packages/<slug>/`. */
+  /** Route segment for the documentation page, `/packages/<slug>/`, and the guide file it renders. */
   slug: string;
   runtime: "Node 22+ test runtime" | "Web Standard (workerd + Node)";
   summary: string;
@@ -28,18 +28,23 @@ export const edgePackages: readonly EdgePackageSummary[] = [
       "blockCrossOriginWrites",
       "readJsonBody",
       "createSignedToken",
+      "createSecretVault",
+      "hashPassword",
+      "safeFetch",
+      "verifyJwksJwt",
+      "idempotencyKeys",
       "createScheduledHandler",
       "withLease",
       "requestLogger",
       "createSortableId",
     ],
     description:
-      "Zod env preflight, JSON errors and request bodies, CSRF checks, signed tokens, cron jobs with D1 leases, health probes, and request logs for Workers.",
-    name: "@santi020k/edge-core",
-    slug: "edge-core",
+      "Env preflight, JSON errors and bodies, CSRF, signed tokens, idempotency keys, AES-GCM vault, PBKDF2, safeFetch, JWKS, cron leases, and health for Workers.",
+    name: "@santi020k/edge/core",
+    slug: "core",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "Typed Zod env preflight with a deploy CLI, JSON error envelopes, size-capped JSON bodies with schema validation, cross-origin write blocking, purpose-bound signed tokens, cron jobs with D1 leases, /health probes, strict CORS, redacted request logs, and sortable IDs.",
+      "Typed Zod env preflight with a deploy CLI, JSON error envelopes, size-capped JSON bodies, CSRF checks, signed tokens, AES-256-GCM secret vault, PBKDF2 password hashing, safeFetch, remote JWKS checks, Idempotency-Key replay on D1, cron leases, /health probes, strict CORS, redacted logs, and sortable IDs.",
     tag: "Foundation",
   },
   {
@@ -51,14 +56,17 @@ export const edgePackages: readonly EdgePackageSummary[] = [
       "createRateLimitBindingMiddleware",
       "verifyTurnstileToken",
       "createCloudflareAccessMiddleware",
+      "verifyMetaWebhook",
+      "verifyMetaWebhookChallenge",
+      "verifyHmacSha256Signature",
     ],
     description:
-      "HMAC-hashed rate limits on D1, Durable Objects, KV, or the Rate Limiting binding, Turnstile verification, and Cloudflare Access JWT checks for Hono.",
-    name: "@santi020k/edge-guard",
-    slug: "edge-guard",
+      "HMAC-hashed rate limits on D1, Durable Objects, KV, or bindings, Turnstile, Cloudflare Access JWTs, and Meta/HMAC webhook checks for Hono.",
+    name: "@santi020k/edge/guard",
+    slug: "guard",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "HMAC-hashed rate limits on D1, Durable Objects, KV, or the Rate Limiting binding that never store raw IP addresses, Turnstile checks with hostname pinning, and cached Cloudflare Access JWKS validation.",
+      "HMAC-hashed rate limits on D1, Durable Objects, KV, or the Rate Limiting binding that never store raw IPs, Turnstile checks with hostname pinning, cached Cloudflare Access JWKS validation, and constant-time Meta/WhatsApp/HMAC webhook verification.",
     tag: "Abuse & Access",
   },
   {
@@ -70,8 +78,8 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     ],
     description:
       "Header-injection-safe Resend delivery with idempotency keys, a localhost-only inbox with a browser preview, and accessible EN/ES transactional email.",
-    name: "@santi020k/edge-email",
-    slug: "edge-email",
+    name: "@santi020k/edge/email",
+    slug: "email",
     runtime: "Web Standard (workerd + Node)",
     summary:
       "Header-injection-safe Resend transport with idempotency keys, a localhost-only dev inbox with a browser preview, and accessible bilingual EN/ES email rendering.",
@@ -89,8 +97,8 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     ],
     description:
       "Private Cloudflare R2 media: magic-byte upload checks, owner-scoped keys, signed tokens, no-store streaming, orphan sweeps, and account deletion.",
-    name: "@santi020k/edge-r2",
-    slug: "edge-r2",
+    name: "@santi020k/edge/r2",
+    slug: "r2",
     runtime: "Web Standard (workerd + Node)",
     summary:
       "Magic-byte MIME verification, traversal-safe owner keys, expiring HMAC tokens, no-store ETag streaming, bounded orphan sweeps, and account-deletion cleanup.",
@@ -102,17 +110,19 @@ export const edgePackages: readonly EdgePackageSummary[] = [
       "verifyAppStoreSignedRenewalInfo",
       "verifyAppStoreServerNotification",
       "createAppStoreServerApiClient",
+      "createAppStoreConnectTokenGenerator",
+      "verifyAppleIdentityToken",
       "createApnsTokenGenerator",
       "sendApnsNotification",
       "decideApnsRetry",
     ],
     description:
-      "StoreKit 2 JWS verification with Apple certificate chains, App Store Server API helpers, and Web Crypto ES256 APNs tokens for Cloudflare Workers.",
-    name: "@santi020k/edge-apple",
-    slug: "edge-apple",
+      "StoreKit 2 JWS chains, App Store Server & Connect APIs, Sign in with Apple verification, and Web Crypto ES256 APNs tokens for Cloudflare Workers.",
+    name: "@santi020k/edge/apple",
+    slug: "apple",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "StoreKit 2 transaction, renewal, and App Store Server Notification V2 verification with Apple certificate chains, an App Store Server API client, and Web Crypto APNs signing with retry decisions.",
+      "StoreKit 2 transaction, renewal, and Server Notification V2 verification with Apple certificate chains, App Store Server and Connect API auth, Sign in with Apple identity verification, and Web Crypto APNs signing with retry decisions.",
     tag: "Apple",
   },
   {
@@ -129,12 +139,52 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     ],
     description:
       "Stripe, Paddle, Lemon Squeezy, and Google Play billing verification with an idempotent D1 webhook log and entitlement ledger for Cloudflare Workers.",
-    name: "@santi020k/edge-billing",
-    slug: "edge-billing",
+    name: "@santi020k/edge/billing",
+    slug: "billing",
     runtime: "Web Standard (workerd + Node)",
     summary:
       "Constant-time Stripe, Paddle, and Lemon Squeezy webhooks, Google Play push verification and Developer API client, and StoreKit mapping into an idempotent D1 entitlement ledger.",
     tag: "Monetization",
+  },
+  {
+    exports: [
+      "isAllowedWebPushEndpoint",
+      "createVapidTokenGenerator",
+      "encryptWebPushPayload",
+      "sendWebPushNotification",
+      "createFcmClient",
+      "sendFcmNotification",
+      "FCM_MESSAGING_SCOPE",
+      "decidePushRetry",
+      "createPushSubscriptionStore",
+    ],
+    description:
+      "Web Push (VAPID, RFC 8291 encryption, SSRF allowlist), FCM HTTP v1, and a D1 store that notifies every device of a user, for Cloudflare Workers.",
+    name: "@santi020k/edge/push",
+    slug: "push",
+    runtime: "Web Standard (workerd + Node)",
+    summary:
+      "SSRF-safe browser push endpoint checks, cached RFC 8292 VAPID ES256 signing, pure Web Crypto RFC 8291 aes128gcm encryption, Android FCM HTTP v1 delivery with 401 refresh, exponential retry decisions, and a D1 subscription store that fans one notification out to Web Push, FCM, and APNs and prunes dead targets.",
+    tag: "Push",
+  },
+  {
+    exports: [
+      "translateText",
+      "generateText",
+      "checkContent",
+      "redactContactDetails",
+      "truncateGraphemes",
+      "createAiCache",
+      "aiCacheKey",
+    ],
+    description:
+      "Workers AI translation, chat generation, and yes/no content checks that fail soft, plus prompt redaction and a hash-keyed D1 output cache.",
+    name: "@santi020k/edge/ai",
+    slug: "ai",
+    runtime: "Web Standard (workerd + Node)",
+    summary:
+      "M2M100 translation with grapheme-safe truncation, Llama chat generation with instructions kept apart from data, yes/no content checks that report unknown instead of guessing, contact redaction for prompts, and a D1 cache keyed by a hash of the model and input.",
+    tag: "AI",
   },
   {
     exports: [
@@ -145,15 +195,19 @@ export const edgePackages: readonly EdgePackageSummary[] = [
       "createMockDurableObjectState",
       "createFetchMock",
       "mockTurnstileSiteverify",
+      "createEs256TestSigner",
+      "createRs256TestSigner",
+      "createVapidTestKeyPair",
+      "createWebPushTestSubscription",
       "createTestClock",
     ],
     description:
-      "Node 22 fixtures for Worker tests: SQLite-backed D1 that applies Wrangler migrations, R2, KV, Durable Object state, provider mocks, and a clock.",
+      "Node 22 fixtures for Worker tests: SQLite-backed D1 migrations, R2, KV, Durable Object state, ES256/RS256/Web Push crypto mocks, fetch mock, and clock.",
     name: "@santi020k/edge-testing",
-    slug: "edge-testing",
+    slug: "testing",
     runtime: "Node 22+ test runtime",
     summary:
-      "Real SQLite-backed D1 that applies your Wrangler migrations, R2, KV, and Durable Object fixtures, Turnstile and Resend fetch mocks, and a controllable clock.",
+      "Real SQLite-backed D1 that applies your Wrangler migrations, R2, KV, and Durable Object fixtures, Turnstile, Resend, ES256/RS256 JWKS, and Web Push crypto fixtures, plus a controllable clock.",
     tag: "Testing",
   },
 ];

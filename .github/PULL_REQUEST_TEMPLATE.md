@@ -12,5 +12,5 @@ Describe the user-visible or operational result of this pull request.
 
 - [ ] Package-facing changes include a change file from `quality release add`, or this PR is labeled `skip-changelog`
 - [ ] SQL migration constants stay additive and idempotent, and consumers can review them before applying
-- [ ] Runtime packages still use only Web Standard APIs (`node:*` imports stay in `@santi020k/edge-testing`)
+- [ ] `@santi020k/edge` subpaths still use only Web Standard APIs (`node:*` imports stay in `@santi020k/edge-testing`)
 - [ ] Release PRs include migration notes plus rollback or forward-recovery steps

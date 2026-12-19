@@ -193,7 +193,7 @@
       }
     },
     {
-      "includes": ["packages/edge-core/src/logger.ts"],
+      "includes": ["packages/edge/src/core/logger.ts"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -218,7 +218,7 @@
     {
       "includes": [
         "packages/edge-testing/src/r2.ts",
-        "packages/edge-r2/src/index.ts",
+        "packages/edge/src/r2/index.ts",
         "apps/website/scripts/serve-static.mjs"
       ],
       "linter": {

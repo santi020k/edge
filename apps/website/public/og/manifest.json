@@ -10,8 +10,8 @@
           "height": 630,
           "output": "home.webp",
           "primary": true,
-          "url": "/og/home.webp?v=636249ba2f0a",
-          "version": "636249ba2f0a",
+          "url": "/og/home.webp?v=27476068f3c7",
+          "version": "27476068f3c7",
           "width": 1200
         }
       ],
@@ -31,8 +31,8 @@
           "height": 630,
           "output": "quickstart.webp",
           "primary": true,
-          "url": "/og/quickstart.webp?v=a5469dac9db3",
-          "version": "a5469dac9db3",
+          "url": "/og/quickstart.webp?v=8c9e03e5890f",
+          "version": "8c9e03e5890f",
           "width": 1200
         }
       ],
@@ -43,16 +43,16 @@
       "title": "Quickstart"
     },
     "/packages/": {
-      "alt": "Edge by santi020k — seven modular edge packages",
-      "description": "Seven focused ESM packages covering Cloudflare Workers core middleware, abuse guards, email, R2 media, Apple JWS/APNs, billing, and SQLite-backed D1 testing.",
+      "alt": "Edge by santi020k — modules of one edge package",
+      "description": "One ESM package with subpaths for Workers core middleware, guards, email, R2 media, Apple, billing, push, and Workers AI, plus SQLite D1 test fixtures.",
       "images": [
         {
           "format": "webp",
           "height": 630,
           "output": "packages.webp",
           "primary": true,
-          "url": "/og/packages.webp?v=dfca930c5efa",
-          "version": "dfca930c5efa",
+          "url": "/og/packages.webp?v=5f91280dc5f7",
+          "version": "5f91280dc5f7",
           "width": 1200
         }
       ],
@@ -71,8 +71,8 @@
           "height": 630,
           "output": "boundaries.webp",
           "primary": true,
-          "url": "/og/boundaries.webp?v=326499d995f1",
-          "version": "326499d995f1",
+          "url": "/og/boundaries.webp?v=ae2b2dcc4b04",
+          "version": "ae2b2dcc4b04",
           "width": 1200
         }
       ],
@@ -82,147 +82,189 @@
       ],
       "title": "Security boundaries"
     },
-    "/packages/edge-core/": {
-      "alt": "@santi020k/edge-core — foundation package for Cloudflare Workers",
-      "description": "Zod env preflight, JSON errors and request bodies, CSRF checks, signed tokens, cron jobs with D1 leases, health probes, and request logs for Workers.",
+    "/packages/core/": {
+      "alt": "@santi020k/edge/core — foundation package for Cloudflare Workers",
+      "description": "Env preflight, JSON errors and bodies, CSRF, signed tokens, idempotency keys, AES-GCM vault, PBKDF2, safeFetch, JWKS, cron leases, and health for Workers.",
       "images": [
         {
           "format": "webp",
           "height": 630,
-          "output": "package-edge-core.webp",
+          "output": "package-core.webp",
           "primary": true,
-          "url": "/og/package-edge-core.webp?v=cbc1bf03c203",
-          "version": "cbc1bf03c203",
+          "url": "/og/package-core.webp?v=970e99848a19",
+          "version": "970e99848a19",
           "width": 1200
         }
       ],
-      "pathname": "/packages/edge-core/",
+      "pathname": "/packages/core/",
       "schemaTypes": [
         "WebPage",
         "SoftwareSourceCode"
       ],
-      "title": "@santi020k/edge-core"
+      "title": "@santi020k/edge/core"
     },
-    "/packages/edge-guard/": {
-      "alt": "@santi020k/edge-guard — abuse & access package for Cloudflare Workers",
-      "description": "HMAC-hashed rate limits on D1, Durable Objects, KV, or the Rate Limiting binding, Turnstile verification, and Cloudflare Access JWT checks for Hono.",
+    "/packages/guard/": {
+      "alt": "@santi020k/edge/guard — abuse & access package for Cloudflare Workers",
+      "description": "HMAC-hashed rate limits on D1, Durable Objects, KV, or bindings, Turnstile, Cloudflare Access JWTs, and Meta/HMAC webhook checks for Hono.",
       "images": [
         {
           "format": "webp",
           "height": 630,
-          "output": "package-edge-guard.webp",
+          "output": "package-guard.webp",
           "primary": true,
-          "url": "/og/package-edge-guard.webp?v=69d7134ef1a3",
-          "version": "69d7134ef1a3",
+          "url": "/og/package-guard.webp?v=932b82acc401",
+          "version": "932b82acc401",
           "width": 1200
         }
       ],
-      "pathname": "/packages/edge-guard/",
+      "pathname": "/packages/guard/",
       "schemaTypes": [
         "WebPage",
         "SoftwareSourceCode"
       ],
-      "title": "@santi020k/edge-guard"
+      "title": "@santi020k/edge/guard"
     },
-    "/packages/edge-email/": {
-      "alt": "@santi020k/edge-email — delivery package for Cloudflare Workers",
+    "/packages/email/": {
+      "alt": "@santi020k/edge/email — delivery package for Cloudflare Workers",
       "description": "Header-injection-safe Resend delivery with idempotency keys, a localhost-only inbox with a browser preview, and accessible EN/ES transactional email.",
       "images": [
         {
           "format": "webp",
           "height": 630,
-          "output": "package-edge-email.webp",
+          "output": "package-email.webp",
           "primary": true,
-          "url": "/og/package-edge-email.webp?v=8cdcda26e75f",
-          "version": "8cdcda26e75f",
+          "url": "/og/package-email.webp?v=3c409cff2e42",
+          "version": "3c409cff2e42",
           "width": 1200
         }
       ],
-      "pathname": "/packages/edge-email/",
+      "pathname": "/packages/email/",
       "schemaTypes": [
         "WebPage",
         "SoftwareSourceCode"
       ],
-      "title": "@santi020k/edge-email"
+      "title": "@santi020k/edge/email"
     },
-    "/packages/edge-r2/": {
-      "alt": "@santi020k/edge-r2 — storage package for Cloudflare Workers",
+    "/packages/r2/": {
+      "alt": "@santi020k/edge/r2 — storage package for Cloudflare Workers",
       "description": "Private Cloudflare R2 media: magic-byte upload checks, owner-scoped keys, signed tokens, no-store streaming, orphan sweeps, and account deletion.",
       "images": [
         {
           "format": "webp",
           "height": 630,
-          "output": "package-edge-r2.webp",
+          "output": "package-r2.webp",
           "primary": true,
-          "url": "/og/package-edge-r2.webp?v=33755533c79b",
-          "version": "33755533c79b",
+          "url": "/og/package-r2.webp?v=b4aac6033eab",
+          "version": "b4aac6033eab",
           "width": 1200
         }
       ],
-      "pathname": "/packages/edge-r2/",
+      "pathname": "/packages/r2/",
       "schemaTypes": [
         "WebPage",
         "SoftwareSourceCode"
       ],
-      "title": "@santi020k/edge-r2"
+      "title": "@santi020k/edge/r2"
     },
-    "/packages/edge-apple/": {
-      "alt": "@santi020k/edge-apple — apple package for Cloudflare Workers",
-      "description": "StoreKit 2 JWS verification with Apple certificate chains, App Store Server API helpers, and Web Crypto ES256 APNs tokens for Cloudflare Workers.",
+    "/packages/apple/": {
+      "alt": "@santi020k/edge/apple — apple package for Cloudflare Workers",
+      "description": "StoreKit 2 JWS chains, App Store Server & Connect APIs, Sign in with Apple verification, and Web Crypto ES256 APNs tokens for Cloudflare Workers.",
       "images": [
         {
           "format": "webp",
           "height": 630,
-          "output": "package-edge-apple.webp",
+          "output": "package-apple.webp",
           "primary": true,
-          "url": "/og/package-edge-apple.webp?v=f1405527ff13",
-          "version": "f1405527ff13",
+          "url": "/og/package-apple.webp?v=8f843b7a5e2e",
+          "version": "8f843b7a5e2e",
           "width": 1200
         }
       ],
-      "pathname": "/packages/edge-apple/",
+      "pathname": "/packages/apple/",
       "schemaTypes": [
         "WebPage",
         "SoftwareSourceCode"
       ],
-      "title": "@santi020k/edge-apple"
+      "title": "@santi020k/edge/apple"
     },
-    "/packages/edge-billing/": {
-      "alt": "@santi020k/edge-billing — monetization package for Cloudflare Workers",
+    "/packages/billing/": {
+      "alt": "@santi020k/edge/billing — monetization package for Cloudflare Workers",
       "description": "Stripe, Paddle, Lemon Squeezy, and Google Play billing verification with an idempotent D1 webhook log and entitlement ledger for Cloudflare Workers.",
       "images": [
         {
           "format": "webp",
           "height": 630,
-          "output": "package-edge-billing.webp",
+          "output": "package-billing.webp",
           "primary": true,
-          "url": "/og/package-edge-billing.webp?v=2f6d6e1d8b5a",
-          "version": "2f6d6e1d8b5a",
+          "url": "/og/package-billing.webp?v=98b4737eab74",
+          "version": "98b4737eab74",
           "width": 1200
         }
       ],
-      "pathname": "/packages/edge-billing/",
+      "pathname": "/packages/billing/",
       "schemaTypes": [
         "WebPage",
         "SoftwareSourceCode"
       ],
-      "title": "@santi020k/edge-billing"
+      "title": "@santi020k/edge/billing"
     },
-    "/packages/edge-testing/": {
-      "alt": "@santi020k/edge-testing — testing package for Cloudflare Workers",
-      "description": "Node 22 fixtures for Worker tests: SQLite-backed D1 that applies Wrangler migrations, R2, KV, Durable Object state, provider mocks, and a clock.",
+    "/packages/push/": {
+      "alt": "@santi020k/edge/push — push package for Cloudflare Workers",
+      "description": "Web Push (VAPID, RFC 8291 encryption, SSRF allowlist), FCM HTTP v1, and a D1 store that notifies every device of a user, for Cloudflare Workers.",
       "images": [
         {
           "format": "webp",
           "height": 630,
-          "output": "package-edge-testing.webp",
+          "output": "package-push.webp",
           "primary": true,
-          "url": "/og/package-edge-testing.webp?v=d0d1826654f2",
-          "version": "d0d1826654f2",
+          "url": "/og/package-push.webp?v=4ee7307b05a1",
+          "version": "4ee7307b05a1",
           "width": 1200
         }
       ],
-      "pathname": "/packages/edge-testing/",
+      "pathname": "/packages/push/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge/push"
+    },
+    "/packages/ai/": {
+      "alt": "@santi020k/edge/ai — ai package for Cloudflare Workers",
+      "description": "Workers AI translation, chat generation, and yes/no content checks that fail soft, plus prompt redaction and a hash-keyed D1 output cache.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-ai.webp",
+          "primary": true,
+          "url": "/og/package-ai.webp?v=311725f499fb",
+          "version": "311725f499fb",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/ai/",
+      "schemaTypes": [
+        "WebPage",
+        "SoftwareSourceCode"
+      ],
+      "title": "@santi020k/edge/ai"
+    },
+    "/packages/testing/": {
+      "alt": "@santi020k/edge-testing — testing package for Cloudflare Workers",
+      "description": "Node 22 fixtures for Worker tests: SQLite-backed D1 migrations, R2, KV, Durable Object state, ES256/RS256/Web Push crypto mocks, fetch mock, and clock.",
+      "images": [
+        {
+          "format": "webp",
+          "height": 630,
+          "output": "package-testing.webp",
+          "primary": true,
+          "url": "/og/package-testing.webp?v=32b990523263",
+          "version": "32b990523263",
+          "width": 1200
+        }
+      ],
+      "pathname": "/packages/testing/",
       "schemaTypes": [
         "WebPage",
         "SoftwareSourceCode"

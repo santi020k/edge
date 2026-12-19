@@ -11,7 +11,7 @@ const homeDescription =
 const quickstartDescription =
   "Build a Hono Cloudflare Worker with environment preflight, a schema-aware health route, HMAC rate limits, verified webhooks, and migration-backed tests.";
 const packagesDescription =
-  "Seven focused ESM packages covering Cloudflare Workers core middleware, abuse guards, email, R2 media, Apple JWS/APNs, billing, and SQLite-backed D1 testing.";
+  "One ESM package with subpaths for Workers core middleware, guards, email, R2 media, Apple, billing, push, and Workers AI, plus SQLite D1 test fixtures.";
 const boundariesDescription =
   "Security boundaries, HMAC identifier hashing, constant-time webhook checks, and additive D1 migrations for isolated Worker deployments.";
 
@@ -66,7 +66,7 @@ export const quickstartPage = edgeSite.page({
 export const packagesPage = edgeSite.page({
   description: packagesDescription,
   image: {
-    alt: `${siteName} — seven modular edge packages`,
+    alt: `${siteName} — modules of one edge package`,
     height: 630,
     output: "packages.webp",
     width: 1200,
@@ -146,10 +146,10 @@ export const homeStructuredData = composeJsonLd(
     description: homeDescription,
     image: `${siteUrl}/og/home.webp`,
     license: `${repositoryUrl}/blob/main/LICENSE`,
-    name: "@santi020k/edge-core",
+    name: "@santi020k/edge",
     programmingLanguage: "TypeScript",
     runtimePlatform: "Cloudflare Workers",
-    sameAs: [repositoryUrl, "https://www.npmjs.com/package/@santi020k/edge-core"],
+    sameAs: [repositoryUrl, "https://www.npmjs.com/package/@santi020k/edge"],
     url: siteUrl,
   }),
 );
