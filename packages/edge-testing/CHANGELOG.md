@@ -1,5 +1,11 @@
 # @santi020k/edge-testing
 
+## 0.5.0
+
+### Minor Changes
+
+- Add createRs256TestSigner, createVapidTestKeyPair, and createWebPushTestSubscription (with RFC 8291 decrypt helpers), export privateKeyPem from createEs256TestSigner, and record raw bodyBytes on createFetchMock requests. ([61437aa](https://github.com/santi020k/edge/commit/61437aad56a2b2271d90b23362e6b50d2b108411))
+
 ## 0.4.0
 
 - Released with its version group.
