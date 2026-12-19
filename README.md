@@ -57,7 +57,7 @@ database across applications.
 
 ## Develop
 
-Workspace requirements: Node.js 22.23.4 or newer and pnpm 12.29.0.
+Workspace requirements: Node.js 22.23.4 or newer and pnpm 12.30.1.
 
 ```sh
 pnpm install

@@ -1,6 +1,6 @@
 # Contributing
 
-Use Node.js 22.23.4 or newer and pnpm 12.29.0 for workspace development. Read [AGENTS.md](AGENTS.md) before changing code.
+Use Node.js 22.23.4 or newer and pnpm 12.30.1 for workspace development. Read [AGENTS.md](AGENTS.md) before changing code.
 
 ## Local setup
 

@@ -46,7 +46,7 @@
     "@santi020k/edge-testing": "workspace:*",
     "@types/node": "catalog:",
     "publint": "catalog:",
-    "typescript": "catalog:"
+    "typescript-7": "catalog:"
   },
   "engines": {
     "node": ">=22.23.4"
