@@ -5,18 +5,22 @@
 [0.6.0](https://github.com/santi020k/edge/releases/tag/v0.6.0) established the isolated Worker and
 Node install checks. [0.7.0](https://github.com/santi020k/edge/releases/tag/v0.7.0) added required
 upload streams and whole-file Miniflare migrations. The runtime and testing packages ship together.
+[0.8.0](https://github.com/santi020k/edge/releases/tag/v0.8.0) added total deadlines for outgoing
+requests and recovery after a failed migration file in SQLite and Miniflare.
 
-## 0.8.0 · Request deadlines and migration recovery
+## 0.9.0 · Incoming request bodies
 
-Run `pnpm check` and `pnpm run check:consumer`. The packed Worker checks exercise the Hono 4 peer
-floor and the workspace Hono 5 version without Zod or Node compatibility. Keep all eight runtime
-subpaths importable. Check the environment preflight exit code and verify that diagnostics omit the
-synthetic input. Test caller cancellation both during a request and between attempts.
+Keep the incoming read deadline opt-in. Check caller cancellation, a stalled upload, chunk buffer
+reuse and exact byte limits. In Edge Testing, distinguish a cancelled upload from a request that
+already reached its handler.
 
-The Node fixture adds Zod 4 and Edge Testing. Apply migrations twice, replay a billing event and
-check an authorized R2 read and orphan cleanup. Verify that a failed SQLite or Miniflare file can
-be retried while earlier successful files stay recorded. Finally, compare public runtime and testing
-exports with 0.7.0. Compare class constructors and their public members across the two installs.
+Run `pnpm check` and `pnpm run check:consumer`. The packed Worker must handle a stalled upload
+with Hono 4 and 5, without Zod or Node compatibility. Exercise all eight runtime subpaths and
+the preflight command. Keep secrets out of diagnostics.
+
+Run the Node fixture with Zod 4 and Edge Testing. Check migration replay, duplicate billing events,
+authorized R2 reads and orphan cleanup. Compare both packages with 0.8.0, including exported values
+and types, public class members, command paths, engines and peers.
 
 ## 1.0.0 · Compatibility
 

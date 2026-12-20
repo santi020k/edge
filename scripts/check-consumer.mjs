@@ -4,6 +4,7 @@ import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkContract } from "./check-contract.mjs";
 
 const root = process.cwd();
 const runtime = JSON.parse(await readFile("packages/edge/package.json", "utf8"));
@@ -114,10 +115,12 @@ try {
   execFileSync(process.execPath, ["fixtures.js"], { stdio: "inherit" });
 
   // Keep this after the isolated installs. A previous release must never satisfy a missing peer.
-  install("previous-edge@npm:@santi020k/edge@0.7.0", "previous-testing@npm:@santi020k/edge-testing@0.7.0");
+  install("previous-edge@npm:@santi020k/edge@0.8.0", "previous-testing@npm:@santi020k/edge-testing@0.8.0");
   // Compare distinct declarations even while a feature branch still has the published version number.
   await cp("node_modules/previous-edge/dist", "previous", { recursive: true });
   await cp("node_modules/previous-testing/dist", "previous-testing", { recursive: true });
+  checkContract(directory, "@santi020k/edge", "previous-edge", "previous");
+  checkContract(directory, "@santi020k/edge-testing", "previous-testing", "previous-testing");
   const checks = ["core", "guard", "email", "r2", "apple", "billing", "push", "ai"].map(
     (name) =>
       `type ${name} = Compatible<typeof import("./previous/${name}/index.js"), typeof import("@santi020k/edge/${name}")>;`,
@@ -138,7 +141,7 @@ try {
   execFileSync(process.execPath, [join(dependencies, "typescript-7/bin/tsc"), "-p", ".", "--noEmit"], {
     stdio: "inherit",
   });
-  console.log("Checked packed Edge and Edge Testing exports against 0.7.0.");
+  console.log("Checked packed Edge and Edge Testing exports against 0.8.0.");
   console.log(`Verified Edge ${runtime.version} in a standalone Worker and Node project.`);
 } finally {
   process.chdir(root);
