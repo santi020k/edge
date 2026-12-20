@@ -12,6 +12,7 @@
   "scripts": {
     "build": "pnpm --recursive --if-present run build",
     "check": "pnpm run verify",
+    "check:consumer": "pnpm --filter './packages/*' run build && node scripts/check-consumer.mjs",
     "check:package": "pnpm --filter './packages/*' --if-present run check:package",
     "check:security": "pnpm audit --audit-level low",
     "check:seo": "pnpm --filter @santi020k/edge-website run check:og && pnpm --filter @santi020k/edge-website run audit:seo",
