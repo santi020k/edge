@@ -53,7 +53,14 @@ tasks:
   repository-check:
     name: Repository verification
     command: pnpm
-    args: [run, verify]
+    args: [run, verify:packages]
+    required: true
+    parser: generic
+  website-check:
+    name: Website verification
+    command: pnpm
+    args: [run, verify:website]
+    depends_on: [repository-check]
     required: true
     parser: generic
   og-audit:
@@ -61,7 +68,7 @@ tasks:
     command: pnpm
     args: [--silent, run, audit:seo:json]
     working_directory: apps/website
-    depends_on: [repository-check]
+    depends_on: [website-check]
     required: true
     parser: santi-og-json
 release:
@@ -96,8 +103,10 @@ deploy:
           command: sh
           args: [-c, 'printf ''{"revision":"%s"}\n'' "$QUALITY_DEPLOY_REVISION" > apps/website/dist/release.json']
         - name: Deploy to Cloudflare Workers
-          command: pnpm
-          args: [--filter, "@santi020k/edge-website", exec, wrangler, deploy]
+          # Only Wrangler is installed here. Use the repository's standalone compiler configuration.
+          command: wrangler
+          working_directory: apps/website
+          args: [deploy, --tsconfig, ../../tsconfig.package.json]
       check:
         urls:
           - https://edge.santi020k.com/

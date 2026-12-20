@@ -11,7 +11,7 @@ pnpm build
 pnpm test
 ```
 
-Install [Quality CLI 4.4.0](https://github.com/santi020k/quality/releases/tag/v4.4.0) before running the hook installer. `.quality-version` pins that release.
+Install [Quality CLI 4.5.0](https://github.com/santi020k/quality/releases/tag/v4.5.0) before running the hook installer. `.quality-version` pins that release.
 
 Run the documentation website locally:
 

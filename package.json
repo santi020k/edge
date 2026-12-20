@@ -34,7 +34,9 @@
     "test:e2e": "pnpm --filter @santi020k/edge-website run test:e2e",
     "test:e2e:built": "pnpm --filter @santi020k/edge-website run test:e2e:built",
     "typecheck": "pnpm --recursive --if-present run typecheck",
-    "verify": "pnpm --filter './packages/*' run build && pnpm run lint && pnpm --filter './apps/*' --if-present run build && pnpm run check:seo && pnpm run typecheck && pnpm run test && pnpm run test:e2e:built && pnpm run check:package && pnpm run check:security"
+    "verify": "pnpm run verify:packages && pnpm run verify:website",
+    "verify:packages": "pnpm --filter './packages/*' run build && pnpm run lint && pnpm --filter './packages/*' --if-present run typecheck && pnpm --filter './packages/*' --if-present run test && pnpm run check:package && pnpm run check:security",
+    "verify:website": "pnpm --filter './apps/*' --if-present run build && pnpm run check:seo && pnpm --filter './apps/*' --if-present run typecheck && pnpm --filter './apps/*' --if-present run test && pnpm run test:e2e:built"
   },
   "lint-staged": {
     "*.{astro,css,html,js,json,jsonc,md,mjs,ts,yaml,yml}": [
