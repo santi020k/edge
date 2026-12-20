@@ -3,6 +3,20 @@
 Until 0.5.0 each area shipped as its own package (`@santi020k/edge-core`, `@santi020k/edge-guard`, and so on). Their
 history is kept below under each version, grouped by the subpath that now holds the code.
 
+## 0.6.0
+
+### Minor Changes
+
+- `@santi020k/edge/core`: Export `EnvSchema<Output>` for synchronous preflight parsers. `validateEnv` still infers Zod 4 output types, and projects using Edge with Hono alone can now type-check without installing Zod. The `edge-preflight` CLI no longer prints exception messages from schema modules or parsers. ([#4](https://github.com/santi020k/edge/pull/4))
+
+### Patch Changes
+
+- `@santi020k/edge/apple` and `@santi020k/edge/billing`: Reject malformed StoreKit expiry and revocation dates in verified transactions and direct entitlement mappings. Omit absent dates and pass valid dates as non-negative integer epoch milliseconds. ([#6](https://github.com/santi020k/edge/pull/6))
+
+- `@santi020k/edge/billing`: Reject invalid expiry dates before writing an entitlement to D1. Pass `expiresAt` in whole epoch milliseconds, or omit it or pass `null` for access without an expiry. ([#6](https://github.com/santi020k/edge/pull/6))
+
+- `@santi020k/edge/r2`: Reject invalid cleanup limits and grace windows before listing objects. `sweepOrphanObjects` now skips objects with an invalid upload date. Pass a positive integer for `maxDeletes` and non-negative integer milliseconds for `olderThanMs` and the result of `now()`. ([#6](https://github.com/santi020k/edge/pull/6))
+
 ## 0.5.0
 
 ### Minor Changes

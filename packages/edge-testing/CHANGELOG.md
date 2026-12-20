@@ -1,5 +1,9 @@
 # @santi020k/edge-testing
 
+## 0.6.0
+
+- Released with its version group.
+
 ## 0.5.0
 
 ### Minor Changes

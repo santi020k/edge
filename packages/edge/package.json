@@ -1,6 +1,6 @@
 {
   "name": "@santi020k/edge",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Web Standard Cloudflare Workers and Hono primitives with application-owned state: core middleware, guards, email, R2 media, Apple, billing, push, and Workers AI, one subpath each.",
   "keywords": [
     "cloudflare-workers",
