@@ -193,6 +193,14 @@ describe("@santi020k/edge/core request bodies", () => {
     await assert.rejects(readBodyBytes(jsonRequest("{}"), { maxBytes: 0 }), RangeError);
   });
 
+  it("can distinguish a missing upload from an empty stream", async () => {
+    const missing = new Request("https://api.example.com/", { method: "POST" });
+    await rejectsWith(readBodyBytes(missing, { requireBody: true }), "missing_body", 400);
+    const empty = await readBodyBytes(jsonRequest(""), { requireBody: true });
+    assert.equal(empty.byteLength, 0);
+    await rejectsWith(readJsonBody(jsonRequest(""), { requireBody: true }), "empty_body", 400);
+  });
+
   it("reads a request without a body as empty bytes", async () => {
     const bytes = await readBodyBytes(new Request("https://api.example.com/", { method: "POST" }));
     assert.equal(bytes.byteLength, 0);

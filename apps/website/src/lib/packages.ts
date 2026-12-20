@@ -190,7 +190,9 @@ export const edgePackages: readonly EdgePackageSummary[] = [
   {
     exports: [
       "createMockD1Database",
+      "readD1Migrations",
       "applyD1Migrations",
+      "applyMiniflareMigrations",
       "createMockR2Bucket",
       "createMockKvNamespace",
       "createMockDurableObjectState",
