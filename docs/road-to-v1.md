@@ -21,8 +21,8 @@ the version that `quality release publish --dry-run` reads from the package mani
 ## 0.6.0 · Consumer installs and preflight
 
 From a checkout with dependencies installed, run `pnpm run check:consumer`. This builds and packs
-both packages. It installs the tarballs in a temporary project with npm offline, using the workspace's
-locked Hono and Zod versions. It removes the project after the check.
+both packages. It installs the tarballs in a temporary project using the workspace's locked Hono
+and Zod versions. npm needs registry access for uncached peers. The check removes the project afterward.
 
 - With only Edge and Hono installed, compile all eight public subpaths under strict TypeScript settings.
   Run a request through a synchronous `EnvSchema` parser in a local Worker without Node compatibility.

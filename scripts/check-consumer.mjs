@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFile, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,17 +9,14 @@ const root = process.cwd();
 const dependencies = join(root, "packages/edge/node_modules");
 const directory = await mkdtemp(join(tmpdir(), "edge-install-"));
 
-// Give npm only tarballs. Installing pnpm's linked peer directories can stall on a fresh runner.
-async function packPeer(name) {
-  const source = await realpath(join(dependencies, name));
-  const file = execFileSync("npm", ["pack", "--silent", "--offline", "--ignore-scripts", source], {
-    encoding: "utf8",
-  }).trim();
-  return join(directory, file);
+// Match the lockfile without letting pnpm's workspace symlinks leak into the consumer.
+async function peer(name) {
+  const manifest = JSON.parse(await readFile(join(dependencies, name, "package.json"), "utf8"));
+  return `${name}@${manifest.version}`;
 }
 
 function install(...packages) {
-  execFileSync("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", ...packages], {
+  execFileSync("npm", ["install", "--prefer-offline", "--ignore-scripts", "--no-audit", "--no-fund", ...packages], {
     stdio: "inherit",
   });
 }
@@ -91,14 +88,14 @@ try {
     }),
   );
 
-  install(runtime.filename, await packPeer("hono"));
+  install(runtime.filename, await peer("hono"));
   const consumer = createRequire(join(directory, "package.json"));
   assert.throws(() => consumer.resolve("zod"), { code: "MODULE_NOT_FOUND" });
   await compile("worker.ts");
   await checkWorker();
   await checkPreflight();
 
-  install(await packPeer("zod"));
+  install(await peer("zod"));
   install("--include=dev", "--save-dev", testing.filename);
   await compile("fixtures.ts");
   execFileSync(process.execPath, ["fixtures.js"], { stdio: "inherit" });
