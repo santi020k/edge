@@ -1,5 +1,11 @@
 # @santi020k/edge-testing
 
+## 0.9.0
+
+### Minor Changes
+
+- Set `timeoutMs` on `readBodyBytes` or `readJsonBody` to stop a stalled upload with `408 body_timeout`. Both readers now honor request cancellation and preserve bytes when a producer reuses its buffer. Edge Testing's `createFetchMock` honors cancellation during upload and while waiting for a response. ([#12](https://github.com/santi020k/edge/pull/12))
+
 ## 0.8.0
 
 ### Minor Changes
