@@ -1,5 +1,11 @@
 # @santi020k/edge-testing
 
+## 0.7.0
+
+### Minor Changes
+
+- Set `requireBody` on Edge body readers to distinguish missing uploads from empty streams. Use `readD1Migrations` with file URLs and `applyMiniflareMigrations` from `@santi020k/edge-testing` to run multiline SQL files and their tracking rows atomically in local D1 tests. ([#8](https://github.com/santi020k/edge/pull/8))
+
 ## 0.6.0
 
 - Released with its version group.

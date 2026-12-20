@@ -3,6 +3,12 @@
 Until 0.5.0 each area shipped as its own package (`@santi020k/edge-core`, `@santi020k/edge-guard`, and so on). Their
 history is kept below under each version, grouped by the subpath that now holds the code.
 
+## 0.7.0
+
+### Minor Changes
+
+- Set `requireBody` on Edge body readers to distinguish missing uploads from empty streams. Use `readD1Migrations` with file URLs and `applyMiniflareMigrations` from `@santi020k/edge-testing` to run multiline SQL files and their tracking rows atomically in local D1 tests. ([#8](https://github.com/santi020k/edge/pull/8))
+
 ## 0.6.0
 
 ### Minor Changes
