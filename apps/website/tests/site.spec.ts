@@ -39,7 +39,9 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
   const tablist = page.getByRole("tablist", { name: "Package installation commands" });
   const build = tablist.getByRole("tab", { name: "1. Build" });
   const install = tablist.getByRole("tab", { name: "2. Install" });
-  await expect(page.getByText("pnpm -C ../edge run pack:local", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("cd ../edge && pnpm install --frozen-lockfile && pnpm run pack:local", { exact: false }),
+  ).toBeVisible();
   await build.focus();
   await page.keyboard.press("ArrowRight");
   await expect(install).toBeFocused();
