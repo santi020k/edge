@@ -41,6 +41,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@types/node": "catalog:",
+    "miniflare": "catalog:",
     "publint": "catalog:",
     "typescript-7": "catalog:"
   },

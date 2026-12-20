@@ -29,6 +29,8 @@ export type StandardSchemaResult<Output> =
 export interface ReadBodyOptions {
   /** Largest body to accept, in bytes. Defaults to 64 KiB. Larger bodies fail with 413 before they are buffered. */
   maxBytes?: number;
+  /** Reject a missing request stream with 400 missing_body. A present stream may still contain zero bytes. */
+  requireBody?: boolean;
 }
 
 export interface ReadJsonBodyOptions<T> extends ReadBodyOptions {
@@ -63,6 +65,9 @@ export async function readBodyBytes(request: Request, options?: ReadBodyOptions)
   }
   const reader = request.body?.getReader();
   if (!reader) {
+    if (options?.requireBody) {
+      throw new EdgeError("Request body is missing", { code: "missing_body", status: 400 });
+    }
     return new Uint8Array(0);
   }
   const chunks: Uint8Array[] = [];

@@ -58,6 +58,26 @@ assert.equal(response.status, 201);
 assert.equal(turnstile.calls.length, 1);
 ```
 
+## Local Miniflare databases
+
+When a test uses Miniflare, run each complete SQL file with `applyMiniflareMigrations`. It batches the file
+and its tracking row together. This preserves multiline statements and quoted semicolons, rolls back a failed
+file, and lets a later run skip successful files. The helper accepts the local D1 binding from your test
+runtime. Miniflare remains a development dependency of the test suite.
+
+```ts
+import { applyMiniflareMigrations, readD1Migrations } from "@santi020k/edge-testing";
+
+const db = await runtime.getD1Database("DB");
+const files = await readD1Migrations(new URL("../migrations/", import.meta.url));
+const applied = await applyMiniflareMigrations(db, files);
+assert.deepEqual(
+  applied,
+  files.map((file) => file.name),
+);
+assert.deepEqual(await applyMiniflareMigrations(db, files), []);
+```
+
 ## Fidelity limits
 
 These are fixtures, not emulators. Known differences from Cloudflare: D1 `meta` only reports `changes` and `last_row_id` (and only from `run()`); objects bound to SQL are JSON-stringified instead of rejected; `first(column)` returns `null` for a missing column instead of throwing; R2 `list` does not support `delimiter`; the fetch mock has no routing, so branch inside your handler. KV is strongly consistent here, unlike real KV, and has no write-rate limit. Durable Object state runs no alarms by itself and has no input or output gates; call `alarm()` from the test.
