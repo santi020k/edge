@@ -47,6 +47,8 @@ export interface SafeFetchOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Per-attempt timeout in milliseconds. Defaults to `10_000` ms. */
   timeoutMs?: number;
+  /** Optional deadline in milliseconds for all attempts and the delays between them. */
+  totalTimeoutMs?: number;
 }
 
 /**
@@ -133,10 +135,42 @@ function parseValidatedUrl(input: string | URL, options: SafeFetchOptions): URL 
   return parsed;
 }
 
-function defaultSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
+// Custom transports and test clocks may ignore cancellation. Stop waiting even then.
+async function withSignal<T>(signal: AbortSignal | undefined, start: () => Promise<T>): Promise<T> {
+  if (!signal) return start();
+  signal.throwIfAborted();
+  let rejectAbort: (reason: unknown) => void;
+  const aborted = new Promise<never>((_resolve, reject) => {
+    rejectAbort = reject;
   });
+  const onAbort = () => rejectAbort(signal.reason);
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await Promise.race([aborted, start()]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
+async function waitForRetry(ms: number, signal: AbortSignal | undefined, sleep: SafeFetchOptions["sleep"]) {
+  if (sleep) return withSignal(signal, () => sleep(ms));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await withSignal(
+      signal,
+      () =>
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, ms);
+        }),
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function discard(response: Response): void {
+  // Some streams resolve cancel() only when a second consumer finishes.
+  void response.body?.cancel().catch(() => undefined);
 }
 
 function isRedirectStatus(status: number): boolean {
@@ -151,8 +185,8 @@ function isTimeoutError(error: unknown, timeoutSignal: AbortSignal): boolean {
 }
 
 function assertPositiveInteger(value: number, label: string): void {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw new RangeError(`${label} must be a positive integer`);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) {
+    throw new RangeError(`${label} must be a positive integer no larger than 2147483647`);
   }
 }
 
@@ -189,7 +223,12 @@ export async function safeFetch(url: string | URL, options: SafeFetchOptions = {
   const parsedUrl = parseValidatedUrl(url, options);
   const fetcher: typeof globalThis.fetch = options.fetcher ?? ((input, init) => globalThis.fetch(input, init));
   const now = options.now ?? (() => Date.now());
-  const sleep = options.sleep ?? defaultSleep;
+  const { totalTimeoutMs } = options;
+  if (totalTimeoutMs !== undefined) assertPositiveInteger(totalTimeoutMs, "safeFetch totalTimeoutMs");
+  options.signal?.throwIfAborted();
+  const deadline = totalTimeoutMs === undefined ? undefined : AbortSignal.timeout(totalTimeoutMs);
+  const lifetime =
+    deadline && options.signal ? AbortSignal.any([options.signal, deadline]) : (deadline ?? options.signal);
   const retryStatuses = new Set(options.retryStatuses ?? DEFAULT_RETRY_STATUSES);
 
   const computeDelay = (attempt: number, retryAfterHeader?: string | null): number => {
@@ -199,24 +238,30 @@ export async function safeFetch(url: string | URL, options: SafeFetchOptions = {
   };
 
   const runAttempt = async (attempt: number): Promise<Response> => {
+    lifetime?.throwIfAborted();
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
-    const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
+    const signal = lifetime ? AbortSignal.any([lifetime, timeoutSignal]) : timeoutSignal;
     let response: Response;
     try {
-      response = await fetcher(parsedUrl.href, {
-        ...(options.body === undefined ? {} : { body: options.body }),
-        ...(options.headers === undefined ? {} : { headers: options.headers }),
-        method: options.method ?? "GET",
-        redirect: "manual",
-        signal,
+      response = await withSignal(signal, async () => {
+        const result = await fetcher(parsedUrl.href, {
+          ...(options.body === undefined ? {} : { body: options.body }),
+          ...(options.headers === undefined ? {} : { headers: options.headers }),
+          method: options.method ?? "GET",
+          redirect: "manual",
+          signal,
+        });
+        if (signal.aborted) {
+          discard(result);
+          signal.throwIfAborted();
+        }
+        return result;
       });
     } catch (error) {
-      if (options.signal?.aborted) {
-        throw error;
-      }
+      lifetime?.throwIfAborted();
       const timedOut = isTimeoutError(error, timeoutSignal);
       if (attempt < retries) {
-        await sleep(computeDelay(attempt));
+        await waitForRetry(computeDelay(attempt), lifetime, options.sleep);
         return runAttempt(attempt + 1);
       }
       if (timedOut) {
@@ -236,7 +281,7 @@ export async function safeFetch(url: string | URL, options: SafeFetchOptions = {
     }
 
     if (!options.allowRedirects && isRedirectStatus(response.status)) {
-      await response.body?.cancel().catch(() => undefined);
+      discard(response);
       throw new EdgeError("Upstream redirect blocked", {
         code: "upstream_redirect_blocked",
         details: { status: response.status },
@@ -247,14 +292,25 @@ export async function safeFetch(url: string | URL, options: SafeFetchOptions = {
 
     if (attempt < retries && retryStatuses.has(response.status)) {
       const retryAfter = response.headers.get("Retry-After");
-      await response.body?.cancel().catch(() => undefined);
-      await sleep(computeDelay(attempt, retryAfter));
+      discard(response);
+      await waitForRetry(computeDelay(attempt, retryAfter), lifetime, options.sleep);
       return runAttempt(attempt + 1);
     }
 
     return response;
   };
 
-  const result = await runAttempt(0);
-  return result;
+  try {
+    return await runAttempt(0);
+  } catch (error) {
+    if (deadline?.aborted && lifetime?.reason === deadline.reason) {
+      throw new EdgeError("Upstream request timed out", {
+        cause: error,
+        code: "upstream_timeout",
+        expose: false,
+        status: 504,
+      });
+    }
+    throw error;
+  }
 }

@@ -193,6 +193,32 @@ describe("@santi020k/edge/core request bodies", () => {
     await assert.rejects(readBodyBytes(jsonRequest("{}"), { maxBytes: 0 }), RangeError);
   });
 
+  it("rejects previously consumed or locked bodies without taking the reader", async () => {
+    const request = jsonRequest("{}");
+    const reader = request.body?.getReader();
+    assert.ok(reader);
+    await rejectsWith(readBodyBytes(request), "invalid_body", 400);
+    assert.equal(request.body?.locked, true);
+    reader.releaseLock();
+    assert.equal(await request.text(), "{}");
+    await rejectsWith(readJsonBody(request), "invalid_body", 400);
+  });
+
+  it("returns 413 without waiting for the other branch of a cloned request", async () => {
+    const request = jsonRequest(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2]));
+          controller.close();
+        },
+      }),
+    );
+    const copy = request.clone();
+    await rejectsWith(readBodyBytes(request, { maxBytes: 1 }), "body_too_large", 413);
+    assert.equal(request.body?.locked, false);
+    assert.deepEqual(new Uint8Array(await copy.arrayBuffer()), new Uint8Array([1, 2]));
+  });
+
   it("can distinguish a missing upload from an empty stream", async () => {
     const missing = new Request("https://api.example.com/", { method: "POST" });
     await rejectsWith(readBodyBytes(missing, { requireBody: true }), "missing_body", 400);

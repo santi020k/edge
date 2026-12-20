@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { D1DatabaseLike } from "./d1.js";
+import { applyMockMigration, type D1DatabaseLike } from "./d1.js";
 
 export interface D1Migration {
   /** File name as Wrangler records it, such as `0001_init.sql`. */
@@ -37,6 +37,7 @@ export async function applyD1Migrations(
 ): Promise<string[]> {
   await db.exec(MIGRATIONS_TABLE_SQL.replace(/\s+/gu, " "));
   return applyInOrder(db, migrations, async ({ name, sql }) => {
+    if (applyMockMigration(db, sql, RECORD_SQL, name)) return;
     await db.exec(sql);
     await db.prepare(RECORD_SQL).bind(name).run();
   });

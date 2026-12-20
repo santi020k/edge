@@ -58,6 +58,13 @@ assert.equal(response.status, 201);
 assert.equal(turnstile.calls.length, 1);
 ```
 
+## Recovery after a failed migration
+
+With `createMockD1Database()`, `applyD1Migrations` wraps each file and its tracking row in a
+SQLite savepoint. A failed file leaves earlier files intact. Fix the failed SQL and run the same
+list again. Keep transaction control outside the SQL files. Custom database adapters passed to
+`applyD1Migrations` continue to manage their own transactions.
+
 ## Local Miniflare databases
 
 When a test uses Miniflare, run each complete SQL file with `applyMiniflareMigrations`. It batches the file

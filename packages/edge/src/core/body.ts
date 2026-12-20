@@ -63,6 +63,9 @@ export async function readBodyBytes(request: Request, options?: ReadBodyOptions)
   if (declared !== null && /^\d+$/u.test(declared) && Number(declared) > maxBytes) {
     throw tooLarge(maxBytes);
   }
+  if (request.bodyUsed || request.body?.locked) {
+    throw new EdgeError("Request body could not be read", { code: "invalid_body", status: 400 });
+  }
   const reader = request.body?.getReader();
   if (!reader) {
     if (options?.requireBody) {
@@ -86,13 +89,13 @@ export async function readBodyBytes(request: Request, options?: ReadBodyOptions)
       }
       const value: unknown = chunk.value;
       if (!(value instanceof Uint8Array)) {
-        await reader.cancel().catch(() => undefined);
+        void reader.cancel().catch(() => undefined);
         throw new EdgeError("Request body could not be read", { code: "invalid_body", status: 400 });
       }
       length += value.byteLength;
       if (length > maxBytes) {
-        // A failed cancel must not replace the 413 that the client needs to see.
-        await reader.cancel().catch(() => undefined);
+        // A tee can keep cancellation pending until the other branch finishes.
+        void reader.cancel().catch(() => undefined);
         throw tooLarge(maxBytes);
       }
       chunks.push(value);

@@ -1,7 +1,7 @@
 import * as ai from "@santi020k/edge/ai";
 import * as apple from "@santi020k/edge/apple";
 import * as billing from "@santi020k/edge/billing";
-import { type EnvSchema, validateEnv } from "@santi020k/edge/core";
+import { type EnvSchema, safeFetch, validateEnv } from "@santi020k/edge/core";
 import * as email from "@santi020k/edge/email";
 import * as guard from "@santi020k/edge/guard";
 import * as push from "@santi020k/edge/push";
@@ -17,7 +17,18 @@ const parser: EnvSchema<number> = {
   safeParse: (input) => ({ data: Number(input), success: true }),
 };
 const app = new Hono();
-app.get("/check/:value", (context) => {
+app.get("/check/:value", async (context) => {
+  let calls = 0;
+  const probe = await safeFetch("https://example.test/", {
+    fetcher: () => {
+      calls += 1;
+      return Promise.resolve(new Response(null, { status: calls === 1 ? 503 : 204 }));
+    },
+    retries: 1,
+    sleep: () => Promise.resolve(),
+    totalTimeoutMs: 5_000,
+  });
+  if (probe.status !== 204 || calls !== 2) return context.text("Retry failed", 500);
   const result = validateEnv(parser, context.req.param("value"));
   return result.ok ? context.text(result.data.toFixed()) : context.text("Invalid input", 400);
 });
