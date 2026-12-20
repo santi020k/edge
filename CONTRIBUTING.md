@@ -62,14 +62,18 @@ quality deploy plan --target website
 
 ### First launch and recovery
 
-1. Confirm the hostname is free and the install examples resolve on npm. Use an approved release
-   checkout on `main`. With an owner session, preview the one-time domain assignment using
-   `pnpm --filter @santi020k/edge-website exec wrangler deploy --domain edge.santi020k.com --dry-run`.
-2. At launch, `pnpm --filter @santi020k/edge-website run deploy` publishes the first build and attaches
-   the domain. Stop if Cloudflare reports a conflict. The plain Wrangler config omits routes so that
-   subsequent GitHub runs can upload the verified site without rewriting the zone.
-3. Run **Deploy website** on `main` with **force**. Quality writes the deployed commit to
+1. In Cloudflare, confirm that `edge.santi020k.com` is attached to `santi020k-edge-website`.
+   Before the first website build, the Worker returns a temporary HTTP 503 with indexing disabled.
+2. Check the install examples against npm before launch. A push to `main` that changes the site
+   runs **Deploy website**. To retry an unchanged build, run it on `main` with **force**.
+3. Confirm the temporary response has been replaced. Quality writes the deployed commit to
    `/release.json` and checks it alongside the key routes.
+
+Routine deployments preserve the domain. If the mapping is ever missing, verify that the hostname
+is free. From an approved checkout on `main`, use an owner session to check the build with
+`pnpm --filter @santi020k/edge-website exec wrangler deploy --domain edge.santi020k.com --dry-run`.
+Then `pnpm --filter @santi020k/edge-website run deploy` publishes the build and attaches the domain.
+Stop if Cloudflare reports a conflict. Rerun the workflow with **force** to verify the revision.
 
 If deployment fails after uploading, compare that revision with the workflow
 commit before retrying. To recover, revert the website change on `main` and rerun **Deploy website**
