@@ -16,7 +16,7 @@ Billing webhook verification, Google Play notifications and a D1 entitlement led
 
 ## Install
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Run `npm install @santi020k/edge hono@4` in your Worker project.
 
 ## Usage
 

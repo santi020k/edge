@@ -63,7 +63,10 @@ const links = packageLinks(pkg);
           <a href={links.changelog}><Icon decorative name="rotate-ccw-clock" size="sm" />Changelog</a>
         </li>
         <li>
-          <a href="/quickstart/#install"><Icon decorative name="package" size="sm" />Install locally</a>
+          <a href={links.npm}><Icon decorative name="package" size="sm" />View on npm</a>
+        </li>
+        <li>
+          <a href="/quickstart/#install">Install guide</a>
         </li>
       </ul>
       {outline.length > 0 && (

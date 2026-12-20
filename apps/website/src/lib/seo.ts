@@ -193,6 +193,7 @@ export function packageLinks(pkg: EdgePackageSummary) {
   const root = `${repositoryUrl}/tree/main/packages/${directory}`;
   return {
     changelog: `${repositoryUrl}/blob/main/packages/${directory}/CHANGELOG.md`,
+    npm: `https://www.npmjs.com/package/@santi020k/${directory}`,
     source: testing ? root : `${root}/src/${pkg.slug}`,
   };
 }
@@ -218,6 +219,7 @@ export function packageStructuredData(pkg: EdgePackageSummary) {
       name: pkg.name,
       programmingLanguage: "TypeScript",
       runtimePlatform: pkg.slug === "testing" ? "Node.js" : "Cloudflare Workers",
+      sameAs: [links.npm],
       subjectOf: { "@type": "WebPage", name: "Changelog", url: links.changelog },
       url,
       version: packageVersion,

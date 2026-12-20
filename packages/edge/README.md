@@ -3,7 +3,7 @@
 Reusable Cloudflare Workers and Hono primitives with application-owned state. One package, one version, and one
 subpath per area, so a Worker imports only what it uses and bundles nothing else.
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Run `npm install @santi020k/edge hono@4` in your Worker project.
 Add `@santi020k/edge-testing` as a development dependency for local fixtures.
 
 | Import                    | What it holds                                                                                                                                                                                                                            | Guide                      |

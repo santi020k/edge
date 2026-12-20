@@ -192,13 +192,15 @@ test("reports a healthy schema and limits the contact form", async (t) => {
       Worker stays isolated and testable without global singletons.
     </p>
 
-    <h2 id="install">1. Install from source</h2>
+    <h2 id="install">1. Install Edge</h2>
     <p>
-      Until the first npm release, build Edge with Node.js {workspace.engines.node.replace(">=", "")} or newer
-      and {workspace.packageManager.replace("@", " ")}.
-      Run both tabs in order from your Worker project using a POSIX shell.
-      If you already have <code>../edge</code> checked out, skip the clone.
-      Keep the files in <code>vendor/</code> with your npm lockfile so CI can install them.
+      Run the npm commands in your Worker project with Node.js {workspace.engines.node.replace(">=", "")} or newer.
+      Only Node.js tests need <code>@santi020k/edge-testing</code>. Its fixtures use Node APIs such as
+      {" "}<code>node:sqlite</code>. Keep them in your development dependencies.
+    </p>
+    <p>
+      To try a local checkout at <code>../edge</code>, use the local build tab with
+      {" "}{workspace.packageManager.replace("@", " ")} and a POSIX shell. Keep the tarballs with your lockfile for CI.
     </p>
     <p>
       Install <code>@santi020k/edge</code> once and import each area from its own subpath, such as
@@ -211,7 +213,7 @@ test("reports a healthy schema and limits the contact form", async (t) => {
         ariaLabel="Install commands"
         codeLabel="Install commands code"
         items={installItems}
-        storageKey="edge-local-install"
+        storageKey="edge-install-method"
         theme="lumen"
         wrap
       />

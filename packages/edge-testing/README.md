@@ -16,7 +16,7 @@ Zero-dependency Node.js 22.23.4+ test fixtures for Cloudflare Workers and Hono c
 
 ## Install
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge-testing` as a development dependency.
+Run `npm install -D @santi020k/edge-testing` for Node.js tests. Keep this import out of your Worker.
 
 ## Usage
 

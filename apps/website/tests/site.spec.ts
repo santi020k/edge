@@ -37,38 +37,36 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
   expect(jsonLd).toContain("SoftwareSourceCode");
 
   const tablist = page.getByRole("tablist", { name: "Package installation commands" });
-  const build = tablist.getByRole("tab", { name: "1. Build" });
-  const install = tablist.getByRole("tab", { name: "2. Install" });
-  await expect(
-    page.getByText("cd ../edge && pnpm install --frozen-lockfile && pnpm run pack:local", { exact: false }),
-  ).toBeVisible();
-  await build.focus();
+  const npm = tablist.getByRole("tab", { name: "npm" });
+  const local = tablist.getByRole("tab", { name: "Local build" });
+  await expect(page.getByText("npm install @santi020k/edge hono@4", { exact: false })).toBeVisible();
+  await npm.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(install).toBeFocused();
+  await expect(local).toBeFocused();
   await expect(page.getByText(`cp ../edge/dist/${packageVersion}/*.tgz`, { exact: false })).toBeVisible();
 });
 
-test("provides a local installation path for every package guide", async ({ page }) => {
+test("maps every module to its npm package and keeps the local install option", async ({ page }) => {
   for (const { slug } of edgePackages) {
     const response = await page.request.get(`/packages/${slug}/`);
     expect(response.ok()).toBeTruthy();
     const html = await response.text();
+    const name = slug === "testing" ? "edge-testing" : "edge";
     expect(html).toContain('href="/quickstart/#install"');
-    expect(html).not.toContain("www.npmjs.com/package/@santi020k/edge");
-    expect(html).not.toMatch(/pnpm add (?:-D )?@santi020k\/edge/u);
+    expect(html).toContain(`href="https://www.npmjs.com/package/@santi020k/${name}"`);
   }
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/quickstart/#install");
   await expect(page.locator("h2#install")).toBeVisible();
-  const build = page.locator('[role="tabpanel"]:visible').filter({ hasText: "pnpm run pack:local" });
-  await expect(build.locator("pre")).toBeVisible();
-  expect(await build.locator("pre").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-  await page.getByRole("tab", { name: "2. Install" }).click();
-  const commands = page.locator('[role="tabpanel"]:visible').filter({ hasText: "npm install" });
-  await expect(commands.locator("pre")).toBeVisible();
-  expect(await commands.locator("pre").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  const npm = page.locator('[role="tabpanel"]:visible').filter({ hasText: "npm install @santi020k/edge" });
+  await expect(npm).toContainText("npm install -D @santi020k/edge-testing");
+  expect(await npm.locator("pre").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  await page.getByRole("tab", { name: "Local build" }).click();
+  const local = page.locator('[role="tabpanel"]:visible').filter({ hasText: "pnpm run pack:local" });
+  await expect(local.locator("pre")).toBeVisible();
+  expect(await local.locator("pre").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   for (const name of ["edge", "edge-testing"]) {
-    await expect(commands).toContainText(`santi020k-${name}.tgz`);
+    await expect(local).toContainText(`santi020k-${name}.tgz`);
   }
 });
 
