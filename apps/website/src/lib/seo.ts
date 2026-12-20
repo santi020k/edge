@@ -149,7 +149,7 @@ export const homeStructuredData = composeJsonLd(
     name: "@santi020k/edge",
     programmingLanguage: "TypeScript",
     runtimePlatform: "Cloudflare Workers",
-    sameAs: [repositoryUrl, "https://www.npmjs.com/package/@santi020k/edge"],
+    sameAs: [repositoryUrl],
     url: siteUrl,
   }),
 );
@@ -193,7 +193,6 @@ export function packageLinks(pkg: EdgePackageSummary) {
   const root = `${repositoryUrl}/tree/main/packages/${directory}`;
   return {
     changelog: `${repositoryUrl}/blob/main/packages/${directory}/CHANGELOG.md`,
-    npm: `https://www.npmjs.com/package/@santi020k/${directory}`,
     source: testing ? root : `${root}/src/${pkg.slug}`,
   };
 }
@@ -218,8 +217,7 @@ export function packageStructuredData(pkg: EdgePackageSummary) {
       license: `${repositoryUrl}/blob/main/LICENSE`,
       name: pkg.name,
       programmingLanguage: "TypeScript",
-      runtimePlatform: pkg.runtime === "Node 22+ test runtime" ? "Node.js" : "Cloudflare Workers",
-      sameAs: [links.npm],
+      runtimePlatform: pkg.slug === "testing" ? "Node.js" : "Cloudflare Workers",
       subjectOf: { "@type": "WebPage", name: "Changelog", url: links.changelog },
       url,
       version: packageVersion,

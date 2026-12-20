@@ -1,25 +1,9 @@
 ---
 import { CodeTabs } from "@santi020k/lumen-astro";
+import workspace from "../../../../package.json";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { packageVersion } from "../lib/packages";
+import { installItems } from "../lib/examples";
 import { quickstartPage, quickstartStructuredData } from "../lib/seo";
-
-const installItems = [
-  {
-    code: `pnpm add @santi020k/edge@${packageVersion} hono zod
-pnpm add -D @santi020k/edge-testing@${packageVersion}`,
-    label: "pnpm",
-    language: "shell",
-    value: "pnpm",
-  },
-  {
-    code: `npm install @santi020k/edge@${packageVersion} hono zod
-npm install -D @santi020k/edge-testing@${packageVersion}`,
-    label: "npm",
-    language: "shell",
-    value: "npm",
-  },
-] as const;
 
 const preflightItems = [
   {
@@ -36,10 +20,10 @@ export const envSchema = z.object({
   },
   {
     code: `# CI, with secrets in the environment
-pnpm exec edge-preflight --schema src/env.ts --service api
+npx edge-preflight --schema src/env.ts --service api
 
 # Local Wrangler secrets
-pnpm exec edge-preflight --schema src/env.ts --env-file .dev.vars --ignore-process-env`,
+npx edge-preflight --schema src/env.ts --env-file .dev.vars --ignore-process-env`,
     label: "Terminal",
     language: "shell",
     value: "cli",
@@ -208,7 +192,14 @@ test("reports a healthy schema and limits the contact form", async (t) => {
       Worker stays isolated and testable without global singletons.
     </p>
 
-    <h2>1. Install</h2>
+    <h2 id="install">1. Install from source</h2>
+    <p>
+      Until the first npm release, build Edge with Node.js {workspace.engines.node.replace(">=", "")} or newer
+      and {workspace.packageManager.replace("@", " ")}.
+      Run both tabs in order from your Worker project using a POSIX shell.
+      If you already have <code>../edge</code> checked out, skip the clone.
+      Keep the files in <code>vendor/</code> with your npm lockfile so CI can install them.
+    </p>
     <p>
       Install <code>@santi020k/edge</code> once and import each area from its own subpath, such as
       <code>@santi020k/edge/core</code> and <code>@santi020k/edge/guard</code>. Workers bundle only the subpaths they
@@ -220,7 +211,7 @@ test("reports a healthy schema and limits the contact form", async (t) => {
         ariaLabel="Install commands"
         codeLabel="Install commands code"
         items={installItems}
-        storageKey="edge-install-package-manager"
+        storageKey="edge-local-install"
         theme="lumen"
         wrap={false}
       />

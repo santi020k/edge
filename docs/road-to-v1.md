@@ -30,6 +30,14 @@ and Zod versions. npm needs registry access for uncached peers. The check remove
 - Add Zod 4 and the testing tarball as a development dependency. Check that `validateEnv` infers the
   transformed output type, then use Edge's D1 cache and protected R2 response with the Node fixtures.
 
+### Before switching the guides to npm
+
+Run `pnpm run pack:local` to create the same files that the isolated install uses. Copy the versioned
+tarballs into a fresh project using both quickstart tabs and run `npm ci` with its new lockfile.
+After every package is available at the same version, repeat the install from the registry. Only then
+add npm links and registry commands to the guides, metadata and browser checks. Keep the local path
+for testing changes before publication.
+
 ## 0.7.0 · Worker pilots
 
 Pilot the packages in two applications with separate test resources. In one, apply reviewed D1

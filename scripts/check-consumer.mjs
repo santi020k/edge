@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const root = process.cwd();
+const runtime = JSON.parse(await readFile("packages/edge/package.json", "utf8"));
+const testing = JSON.parse(await readFile("packages/edge-testing/package.json", "utf8"));
+assert.equal(runtime.version, testing.version, "Edge and its testing package must ship together");
 const dependencies = join(root, "packages/edge/node_modules");
 const directory = await mkdtemp(join(tmpdir(), "edge-install-"));
 
@@ -70,15 +73,11 @@ async function checkPreflight() {
 }
 
 try {
-  const tarballs = JSON.parse(
-    execFileSync("pnpm", ["--filter", "./packages/*", "pack", "--pack-destination", directory, "--json"], {
-      encoding: "utf8",
-    }),
+  await Promise.all(
+    ["santi020k-edge.tgz", "santi020k-edge-testing.tgz"].map((file) =>
+      copyFile(join("dist", runtime.version, file), join(directory, file)),
+    ),
   );
-  const runtime = tarballs.find(({ name }) => name === "@santi020k/edge");
-  const testing = tarballs.find(({ name }) => name === "@santi020k/edge-testing");
-  assert.ok(runtime && testing, "Expected both Edge tarballs");
-  assert.equal(runtime.version, testing.version, "Edge and its testing package must ship together");
   process.chdir(directory);
   await writeFile("package.json", JSON.stringify({ private: true, type: "module" }));
   await writeFile(
@@ -88,7 +87,7 @@ try {
     }),
   );
 
-  install(runtime.filename, await peer("hono"));
+  install("./santi020k-edge.tgz", await peer("hono"));
   const consumer = createRequire(join(directory, "package.json"));
   assert.throws(() => consumer.resolve("zod"), { code: "MODULE_NOT_FOUND" });
   await compile("worker.ts");
@@ -96,7 +95,13 @@ try {
   await checkPreflight();
 
   install(await peer("zod"));
-  install("--include=dev", "--save-dev", testing.filename);
+  install("--include=dev", "--save-dev", "./santi020k-edge-testing.tgz");
+  await Promise.all(
+    [runtime, testing].map(async ({ name, version }) => {
+      const manifest = JSON.parse(await readFile(join("node_modules", name, "package.json"), "utf8"));
+      assert.equal(manifest.version, version, name);
+    }),
+  );
   await compile("fixtures.ts");
   execFileSync(process.execPath, ["fixtures.js"], { stdio: "inherit" });
   console.log(`Verified Edge ${runtime.version} in a standalone Worker and Node project.`);

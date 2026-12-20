@@ -37,12 +37,31 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
   expect(jsonLd).toContain("SoftwareSourceCode");
 
   const tablist = page.getByRole("tablist", { name: "Package installation commands" });
-  const pnpmTab = tablist.getByRole("tab", { name: "pnpm" });
-  const npmTab = tablist.getByRole("tab", { name: "npm", exact: true });
-  await pnpmTab.focus();
+  const build = tablist.getByRole("tab", { name: "1. Build" });
+  const install = tablist.getByRole("tab", { name: "2. Install" });
+  await expect(page.getByText("pnpm -C ../edge run pack:local", { exact: false })).toBeVisible();
+  await build.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(npmTab).toBeFocused();
-  await expect(page.getByText(`npm install @santi020k/edge@${packageVersion}`, { exact: false })).toBeVisible();
+  await expect(install).toBeFocused();
+  await expect(page.getByText(`cp ../edge/dist/${packageVersion}/*.tgz`, { exact: false })).toBeVisible();
+});
+
+test("provides a local installation path for every package guide", async ({ page }) => {
+  for (const { slug } of edgePackages) {
+    const response = await page.request.get(`/packages/${slug}/`);
+    expect(response.ok()).toBeTruthy();
+    const html = await response.text();
+    expect(html).toContain('href="/quickstart/#install"');
+    expect(html).not.toContain("www.npmjs.com/package/@santi020k/edge");
+    expect(html).not.toMatch(/pnpm add (?:-D )?@santi020k\/edge/u);
+  }
+  await page.goto("/quickstart/#install");
+  await expect(page.locator("h2#install")).toBeVisible();
+  await page.getByRole("tab", { name: "2. Install" }).click();
+  const commands = page.locator('[role="tabpanel"]:visible').filter({ hasText: "npm install" });
+  for (const name of ["edge", "edge-testing"]) {
+    await expect(commands).toContainText(`santi020k-${name}.tgz`);
+  }
 });
 
 function collectErrors(page: Page) {
@@ -131,21 +150,18 @@ for (const { directory, slug, sourcePath } of [
   { directory: "edge", slug: "guard", sourcePath: "edge/src/guard" },
   { directory: "edge-testing", slug: "testing", sourcePath: "edge-testing" },
 ]) {
-  test(`links the ${slug} guide and its metadata to the published package`, async ({ page }) => {
+  test(`links the ${slug} guide and its metadata to the package source`, async ({ page }) => {
     await page.goto(`/packages/${slug}/`);
     const source = `https://github.com/santi020k/edge/tree/main/packages/${sourcePath}`;
     const changelog = `https://github.com/santi020k/edge/blob/main/packages/${directory}/CHANGELOG.md`;
-    const npm = `https://www.npmjs.com/package/@santi020k/${directory}`;
     const links = page.locator(".package-links");
     await expect(links.getByRole("link", { name: "Source" })).toHaveAttribute("href", source);
     await expect(links.getByRole("link", { name: "Changelog" })).toHaveAttribute("href", changelog);
-    await expect(links.getByRole("link", { name: "npm" })).toHaveAttribute("href", npm);
     const metadata = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? "null");
     expect(metadata["@graph"]).toContainEqual(
       expect.objectContaining({
         "@type": "SoftwareSourceCode",
         codeRepository: source,
-        sameAs: [npm],
         subjectOf: expect.objectContaining({ url: changelog }),
       }),
     );
@@ -154,7 +170,7 @@ for (const { directory, slug, sourcePath } of [
 
 test("keeps long exports and guide navigation inside a narrow phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  for (const route of ["/packages/", "/packages/r2/"]) {
+  for (const route of ["/quickstart/", "/packages/", "/packages/r2/"]) {
     await page.goto(route);
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
