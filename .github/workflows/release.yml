@@ -35,7 +35,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Quality
-        uses: santi020k/quality/actions/setup-quality@b82bbde055109af500c6dce38b2d55970604b565 # v4.3.0
+        uses: santi020k/quality/actions/setup-quality@9a2106785c2493d8c7aff3a0dc6c8b9e66c73aab # v4.4.0
       - name: Show what merging releases
         run: quality release status --since "origin/$GITHUB_BASE_REF" --format markdown >> "$GITHUB_STEP_SUMMARY"
 
@@ -62,7 +62,7 @@ jobs:
         with:
           node-version: 22.23.5
       - name: Set up Quality
-        uses: santi020k/quality/actions/setup-quality@b82bbde055109af500c6dce38b2d55970604b565 # v4.3.0
+        uses: santi020k/quality/actions/setup-quality@9a2106785c2493d8c7aff3a0dc6c8b9e66c73aab # v4.4.0
       - name: Prepare the next version on release/next
         env:
           # Optional. A fine-grained token lets the release pull request start every pull_request workflow by itself.
@@ -92,7 +92,7 @@ jobs:
         with:
           node-version: 22.23.5
       - name: Set up Quality
-        uses: santi020k/quality/actions/setup-quality@b82bbde055109af500c6dce38b2d55970604b565 # v4.3.0
+        uses: santi020k/quality/actions/setup-quality@9a2106785c2493d8c7aff3a0dc6c8b9e66c73aab # v4.4.0
       - name: Check that every file names the same version
         run: quality release sync --check
       # Quality reads the tag, the GitHub Release, and npm for each version. Only an explicit "not found" counts as
@@ -193,7 +193,7 @@ jobs:
           node-version: 22.23.5
           registry-url: https://registry.npmjs.org
       - name: Set up Quality
-        uses: santi020k/quality/actions/setup-quality@b82bbde055109af500c6dce38b2d55970604b565 # v4.3.0
+        uses: santi020k/quality/actions/setup-quality@9a2106785c2493d8c7aff3a0dc6c8b9e66c73aab # v4.4.0
       - name: Download package builds
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

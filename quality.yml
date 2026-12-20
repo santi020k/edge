@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://quality.santi020k.com/quality.schema.json
 # tilde: ignore actionlint knip
 version: 1
+stack:
+  required: [quality, pawl, commitprompt, tilde, og, lumen, astro-doctor]
 output: pretty
 baseline: .quality-baseline.json
 tools:
