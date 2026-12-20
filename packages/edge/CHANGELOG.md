@@ -3,6 +3,14 @@
 Until 0.5.0 each area shipped as its own package (`@santi020k/edge-core`, `@santi020k/edge-guard`, and so on). Their
 history is kept below under each version, grouped by the subpath that now holds the code.
 
+## 0.8.0
+
+### Minor Changes
+
+- Set `totalTimeoutMs` on `safeFetch` to limit attempts and retry delays together. Caller cancellation stops pending retries. Body readers reject a consumed or locked stream with `invalid_body` and return size errors without waiting for a cloned stream. ([#10](https://github.com/santi020k/edge/pull/10))
+
+  SQLite tests now roll back each failed migration and its tracking row together. Use the existing migration list to retry from the failed file.
+
 ## 0.7.0
 
 ### Minor Changes
