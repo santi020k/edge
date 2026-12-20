@@ -16,9 +16,7 @@ Billing webhook verification, Google Play notifications and a D1 entitlement led
 
 ## Install
 
-```sh
-pnpm add @santi020k/edge hono
-```
+[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
 
 ## Usage
 
@@ -324,6 +322,7 @@ the verified transaction to map the same way. The
 - A replay window only limits how long a captured request stays valid. Use `recordWebhookEventOnce` for exactly-once processing with every provider.
 - `recordWebhookEventOnce` marks the event as seen immediately. If your handler fails after that call, call `forgetWebhookEvent` before rethrowing, as the examples do, so the provider's retry is processed rather than skipped.
 - The ledger keeps one state per source: `provider` plus `externalRef` (a subscription ID, purchase token or `originalTransactionId`) for a `(subjectId, productKey)`. A subject has the product while any source has status `active` or `grace` and an `expiresAt` (milliseconds) that is null or in the future. So a late cancellation of an old subscription, a superseded Play token or an App Store bundle change never removes access that another source provides.
+- Pass `expiresAt` as a non-negative safe integer in epoch milliseconds. Omit it or pass `null` only for access without an expiry. Invalid values, including `NaN` from a failed `Date.parse`, throw `RangeError` before any write.
 - `upsertEntitlement` requires `eventAt`, the provider's event time in epoch milliseconds, and skips a write older than the source's stored `eventAt`, returning `false`. A delayed renewal therefore never undoes a later refund or cancellation of the same subscription. At an equal `eventAt` the write applies, so retries are idempotent, unless it would grant access the stored state denies: a refund and a renewal stamped with the same second (Stripe's `created` has one-second resolution) resolve to the refund in either order.
 - `getActiveEntitlements(subjectId)` returns one record per product; when several sources grant it, the one that lasts longest represents it. `updatedAt` records when that source was last written.
 - `BILLING_MIGRATION_SQL` only uses `CREATE TABLE IF NOT EXISTS`. The ledger's table is `edge_billing_entitlement_sources`; 0.3.0 and earlier wrote `edge_billing_entitlements`, which this release no longer reads. To keep rows written by 0.3.0, copy them once: `INSERT OR IGNORE INTO edge_billing_entitlement_sources SELECT subject_id, product_key, provider, COALESCE(external_ref, ''), plan_key, status, expires_at, event_at, updated_at FROM edge_billing_entitlements;`

@@ -3,10 +3,8 @@
 Reusable Cloudflare Workers and Hono primitives with application-owned state. One package, one version, and one
 subpath per area, so a Worker imports only what it uses and bundles nothing else.
 
-```sh
-pnpm add @santi020k/edge hono
-pnpm add -D @santi020k/edge-testing
-```
+[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Add `@santi020k/edge-testing` as a development dependency for local fixtures.
 
 | Import                    | What it holds                                                                                                                                                                                                                            | Guide                      |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
@@ -21,10 +19,10 @@ pnpm add -D @santi020k/edge-testing
 
 `hono` is a peer dependency. Install `zod` only when your own schemas use it. Both `validateEnv` and the
 `edge-preflight` CLI accept Zod 4 schemas and synchronous parsers that implement [`EnvSchema`](docs/core.md#deploy-preflight).
-Test fixtures live in the separate [`@santi020k/edge-testing`](https://www.npmjs.com/package/@santi020k/edge-testing)
+Test fixtures live in the separate [`@santi020k/edge-testing`](https://edge.santi020k.com/packages/testing/)
 package because they import Node built-ins that must never reach a Worker.
 
-Every subpath uses only Web Standard APIs, so it runs the same in Cloudflare `workerd` and Node.js 22+. Each
+Every subpath uses only Web Standard APIs, so it runs the same in Cloudflare `workerd` and Node.js 22.23.4+. Each
 application still owns its D1 database, reviewed migrations, R2 buckets, secrets, and keys; sharing this package never
 shares state between applications.
 

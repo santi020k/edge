@@ -25,9 +25,7 @@ Web-standard browser Web Push and Android FCM HTTP v1 delivery for Cloudflare Wo
 
 ## Install
 
-```sh
-pnpm add @santi020k/edge hono
-```
+[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
 
 For FCM HTTP v1 with a Google service account, take the token source from `@santi020k/edge/billing`; it ships in the
 same package.
@@ -37,7 +35,7 @@ same package.
 ### Validate endpoints at subscription time
 
 Validate every browser-supplied `endpoint` before storing it in D1 so a malicious client cannot turn your Worker into
-an SSRF proxy. The example below uses the optional `zod` peer (`pnpm add zod`).
+an SSRF proxy. The example below uses the optional `zod` peer (`npm install zod@4`).
 
 ```ts
 import { isAllowedWebPushEndpoint } from "@santi020k/edge/push";

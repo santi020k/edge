@@ -224,6 +224,7 @@ export interface UpsertEntitlementInput {
    * cannot roll that source back.
    */
   eventAt: number;
+  /** Expiry in epoch milliseconds. Omit or pass `null` for a grant without an expiry. */
   expiresAt?: number | null;
   /**
    * The source of this state: the subscription ID, purchase token or `originalTransactionId`. Each source keeps its
@@ -347,6 +348,9 @@ export function createEntitlementLedger(db: BillingD1Like, options: { now?: () =
     },
     upsertEntitlement: async (input) => {
       assertEpochMilliseconds(input.eventAt, "upsertEntitlement eventAt");
+      if (input.expiresAt !== undefined && input.expiresAt !== null) {
+        assertEpochMilliseconds(input.expiresAt, "upsertEntitlement expiresAt");
+      }
       // Per source, a newer event wins. At an equal event time the write applies (so a provider retry is
       // idempotent) unless it would grant access that the stored state of the same moment denies: a refund and a
       // renewal stamped with the same second resolve to the refund, whichever arrives first.

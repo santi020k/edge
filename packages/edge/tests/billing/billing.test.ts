@@ -52,35 +52,63 @@ describe("@santi020k/edge/billing webhook verification", () => {
 });
 
 describe("@santi020k/edge/billing D1 entitlement ledger", () => {
-  it("deduplicates webhook events and tracks active vs expired entitlements", async () => {
+  it("keeps one grant when a webhook is replayed after reapplying the billing migration", async () => {
     const db = createMockD1Database();
     const clock = createTestClock(1_700_000_000_000);
     try {
       await db.exec(BILLING_MIGRATION_SQL);
-      const ledger = createEntitlementLedger(db, { now: () => clock.now() });
-
-      assert.equal(await ledger.recordWebhookEventOnce("stripe", "evt_1", "invoice.paid"), true);
-      assert.equal(await ledger.recordWebhookEventOnce("stripe", "evt_1", "invoice.paid"), false);
-
-      await ledger.upsertEntitlement({
+      const now = () => clock.now();
+      const ledger = createEntitlementLedger(db, { now });
+      const grant = {
         eventAt: clock.now(),
         expiresAt: clock.now() + 3_600_000,
         externalRef: "sub_123",
         planKey: "pro-annual",
         productKey: "doppel",
-        provider: "paddle",
+        provider: "stripe",
         status: "active",
         subjectId: "user_1",
-      });
+      } as const;
+      const deliver = async () => {
+        const worker = createEntitlementLedger(db, { now });
+        if (!(await worker.recordWebhookEventOnce(grant.provider, "evt_1", "invoice.paid"))) return false;
+        return worker.upsertEntitlement(grant);
+      };
+
+      assert.equal(await deliver(), true);
+      clock.advance(1000);
+      await db.exec(BILLING_MIGRATION_SQL);
+      assert.equal(await deliver(), false);
 
       assert.equal(await ledger.hasEntitlement("user_1", "doppel"), true);
       const active = await ledger.getActiveEntitlements("user_1");
-      assert.equal(active.length, 1);
-      assert.equal(active[0]?.planKey, "pro-annual");
+      assert.deepEqual(active, [{ ...grant, updatedAt: grant.eventAt }]);
 
-      clock.advance(3_601_000);
+      clock.advance(3_599_000);
       assert.equal(await ledger.hasEntitlement("user_1", "doppel"), false);
       assert.deepEqual(await ledger.getActiveEntitlements("user_1"), []);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("rejects invalid expiry times before SQLite can turn a failed date parse into an unlimited grant", async () => {
+    const db = createMockD1Database();
+    try {
+      await db.exec(BILLING_MIGRATION_SQL);
+      const ledger = createEntitlementLedger(db);
+      const grant = {
+        eventAt: 1000,
+        planKey: "pro",
+        productKey: "premium",
+        provider: "stripe",
+        status: "active",
+        subjectId: "user_1",
+      } as const;
+      for (const expiresAt of [Date.parse("invalid"), Number.POSITIVE_INFINITY, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+        await assert.rejects(ledger.upsertEntitlement({ ...grant, expiresAt }), /expiresAt/u);
+      }
+      assert.equal(await ledger.hasEntitlement(grant.subjectId, grant.productKey), false);
     } finally {
       db.close();
     }

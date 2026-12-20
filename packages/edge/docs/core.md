@@ -1,6 +1,6 @@
 # `@santi020k/edge/core`
 
-Web-standard runtime primitives for Hono applications on Cloudflare Workers (also runs on Node.js 22+):
+Web-standard runtime primitives for Hono applications on Cloudflare Workers (also runs on Node.js 22.23.4+):
 
 - **Web Crypto helpers:** `hmacSha256Hex`, `hmacSha256Base64Url`, `sha256Hex`, `timingSafeEqual`, `hashIdentifier`, `randomToken`, `base64UrlEncode`, `base64UrlDecode`.
 - **Error envelopes:** `EdgeError`, `createErrorHandler`, and `createNotFoundHandler`.
@@ -20,10 +20,8 @@ Web-standard runtime primitives for Hono applications on Cloudflare Workers (als
 
 ## Install
 
-```sh
-pnpm add @santi020k/edge hono
-pnpm add zod # Only for the Zod examples below
-```
+[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Install `zod@4` for the Zod examples below.
 
 ## Usage
 

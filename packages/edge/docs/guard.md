@@ -9,9 +9,7 @@ Abuse protection and access boundary middleware for Cloudflare Workers and Hono:
 
 ## Install
 
-```sh
-pnpm add @santi020k/edge hono
-```
+[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
 
 ## Usage
 

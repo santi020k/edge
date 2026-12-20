@@ -76,32 +76,43 @@ describe("../../src/r2/index.js", () => {
     );
   });
 
-  it("streams protected objects with no-store and sweeps unreferenced orphans", async () => {
+  it("streams a signed upload with no-store and sweeps only old unreferenced objects", async () => {
     const clock = createTestClock(1_700_000_000_000);
     const bucket = createMockR2Bucket(() => clock.date());
-    await bucket.put("media/u1/keep.png", PNG_HEADER, { httpMetadata: { contentType: "image/png" } });
-    await bucket.put("media/u1/orphan-old.png", PNG_HEADER, { httpMetadata: { contentType: "image/png" } });
-    bucket.setUploadedAt("media/u1/orphan-old.png", new Date(clock.now() - 86_400_000));
-    await bucket.put("media/u1/orphan-fresh.png", PNG_HEADER, { httpMetadata: { contentType: "image/png" } });
+    const key = buildScopedObjectKey({ extension: "png", id: "keep", namespace: "media", ownerId: "u1" });
+    const { contentType } = validateUpload({ allowedMimeTypes: ["image/png"], bytes: PNG_HEADER, maxBytes: 1024 });
+    await bucket.put(key, PNG_HEADER, { httpMetadata: { contentType } });
+    await bucket.put("media/u1/orphan-old.png", PNG_HEADER);
+    await bucket.put("media/u10/other.png", PNG_HEADER);
+    clock.advance(3_600_000);
+    await bucket.put("media/u1/orphan-fresh.png", PNG_HEADER);
 
-    const response = await serveProtectedObject(bucket, "media/u1/keep.png");
+    const now = () => clock.now();
+    const secret = "r2-signing-secret";
+    const token = await createSignedObjectToken({ action: "read", key, now, secret, ttlSeconds: 60 });
+    const claims = await verifySignedObjectToken({ expectedAction: "read", now, secret, token });
+    const response = await serveProtectedObject(bucket, claims.key);
     assert.equal(response.status, 200);
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), PNG_HEADER);
+    assert.equal(response.headers.get("Content-Type"), contentType);
     assert.equal(response.headers.get("Cache-Control"), "private, no-store");
     assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
     const etag = response.headers.get("ETag");
 
-    const notModified = await serveProtectedObject(bucket, "media/u1/keep.png", { ifNoneMatch: etag });
+    const notModified = await serveProtectedObject(bucket, claims.key, { ifNoneMatch: etag });
     assert.equal(notModified.status, 304);
 
     const sweep = await sweepOrphanObjects({
       bucket,
-      isReferenced: (key) => key.endsWith("keep.png"),
-      now: () => clock.now(),
+      isReferenced: (candidate) => candidate === key,
+      now,
       olderThanMs: 3_600_000,
-      prefix: "media/",
+      prefix: "media/u1/",
     });
     assert.deepEqual(sweep.deleted, ["media/u1/orphan-old.png"]);
     assert.equal(await bucket.head("media/u1/orphan-old.png"), null);
+    assert.ok(await bucket.head(key));
+    assert.ok(await bucket.head("media/u10/other.png"));
     assert.ok(await bucket.head("media/u1/orphan-fresh.png"));
   });
 });

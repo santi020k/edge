@@ -30,9 +30,7 @@ built-ins and no runtime dependencies besides `@santi020k/edge/core`.
 
 ## Install
 
-```sh
-pnpm add @santi020k/edge hono
-```
+[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
 
 The examples below use a Hono Worker with `@santi020k/edge/core`'s error handler, which turns every `EdgeError` into a
 JSON error response with its status:

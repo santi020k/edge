@@ -219,8 +219,17 @@ export async function sweepOrphanObjects(input: {
   olderThanMs: number;
   prefix: string;
 }): Promise<{ deleted: string[]; inspected: number }> {
-  const nowMs = (input.now ?? (() => Date.now()))();
   const maxDeletes = input.maxDeletes ?? 100;
+  if (!Number.isSafeInteger(maxDeletes) || maxDeletes < 1) {
+    throw new RangeError("sweepOrphanObjects maxDeletes must be a positive integer");
+  }
+  if (!Number.isSafeInteger(input.olderThanMs) || input.olderThanMs < 0) {
+    throw new RangeError("sweepOrphanObjects olderThanMs must be a non-negative integer");
+  }
+  const nowMs = (input.now ?? Date.now)();
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+    throw new RangeError("sweepOrphanObjects now must return a non-negative integer epoch in milliseconds");
+  }
   const deleted: string[] = [];
   let inspected = 0;
   let cursor: string | undefined;
@@ -230,7 +239,7 @@ export async function sweepOrphanObjects(input: {
     for (const object of page.objects) {
       inspected += 1;
       const ageMs = nowMs - object.uploaded.getTime();
-      if (ageMs < input.olderThanMs) {
+      if (!Number.isFinite(ageMs) || ageMs < input.olderThanMs) {
         continue;
       }
       const referenced = await input.isReferenced(object.key);
