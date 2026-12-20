@@ -16,7 +16,7 @@ Workers AI helpers for Cloudflare Workers, built on Web Standard APIs with no ru
 
 ## Install
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Run `npm install @santi020k/edge hono@4` in your Worker project.
 
 Bind Workers AI in `wrangler.jsonc` (`"ai": { "binding": "AI" }`). The helpers accept `env.AI` directly.
 

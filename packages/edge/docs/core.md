@@ -20,7 +20,7 @@ Web-standard runtime primitives for Hono applications on Cloudflare Workers (als
 
 ## Install
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Run `npm install @santi020k/edge hono@4` in your Worker project.
 Install `zod@4` for the Zod examples below.
 
 ## Usage

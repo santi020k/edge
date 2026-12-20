@@ -25,7 +25,7 @@ Web-standard browser Web Push and Android FCM HTTP v1 delivery for Cloudflare Wo
 
 ## Install
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Run `npm install @santi020k/edge hono@4` in your Worker project.
 
 For FCM HTTP v1 with a Google service account, take the token source from `@santi020k/edge/billing`; it ships in the
 same package.
