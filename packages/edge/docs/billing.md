@@ -16,9 +16,7 @@ Billing webhook verification, Google Play notifications and a D1 entitlement led
 
 ## Install
 
-```sh
-pnpm add @santi020k/edge hono
-```
+[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
 
 ## Usage
 
@@ -316,6 +314,32 @@ App Store Server Notifications: `verifyAppStoreServerNotification` checks the bu
 the verified transaction to map the same way. The
 [`@santi020k/edge/apple` guide](https://edge.santi020k.com/packages/apple/#app-store-server-notifications-v2) has the route.
 
+## Importing existing entitlements
+
+Check the units of each source column. A Unix timestamp in seconds is a valid integer, but passing it directly as
+milliseconds makes a recent subscription look decades old. Convert seconds once at the application boundary.
+Keep StoreKit and Google Play timestamps that already use milliseconds unchanged.
+
+For an application that stores seconds and uses `grace_period` for temporary access, map the fields explicitly.
+Check the source values before conversion. Preserve a missing expiry only for a known permanent grant.
+
+```ts
+function ledgerFields(row: {
+  eventSeconds: number;
+  expirySeconds: number | null;
+  status: "active" | "grace_period" | "expired" | "revoked";
+}) {
+  return {
+    eventAt: row.eventSeconds * 1000,
+    expiresAt: row.expirySeconds === null ? null : row.expirySeconds * 1000,
+    status: row.status === "grace_period" ? ("grace" as const) : row.status,
+  };
+}
+```
+
+Test the migration on an isolated database. Compare the old and new access checks one millisecond before expiry
+and at expiry, then replay a webhook to confirm it is skipped. Keep the original tables available for rollback.
+
 ## Behavior and limits
 
 - Verification failures throw `EdgeError` with status `401` and code `billing_signature_malformed`, `billing_signature_invalid`, or `billing_webhook_stale`.
@@ -324,6 +348,7 @@ the verified transaction to map the same way. The
 - A replay window only limits how long a captured request stays valid. Use `recordWebhookEventOnce` for exactly-once processing with every provider.
 - `recordWebhookEventOnce` marks the event as seen immediately. If your handler fails after that call, call `forgetWebhookEvent` before rethrowing, as the examples do, so the provider's retry is processed rather than skipped.
 - The ledger keeps one state per source: `provider` plus `externalRef` (a subscription ID, purchase token or `originalTransactionId`) for a `(subjectId, productKey)`. A subject has the product while any source has status `active` or `grace` and an `expiresAt` (milliseconds) that is null or in the future. So a late cancellation of an old subscription, a superseded Play token or an App Store bundle change never removes access that another source provides.
+- Pass `expiresAt` as a non-negative safe integer in epoch milliseconds. Omit it or pass `null` only for access without an expiry. Invalid values, including `NaN` from a failed `Date.parse`, throw `RangeError` before any write.
 - `upsertEntitlement` requires `eventAt`, the provider's event time in epoch milliseconds, and skips a write older than the source's stored `eventAt`, returning `false`. A delayed renewal therefore never undoes a later refund or cancellation of the same subscription. At an equal `eventAt` the write applies, so retries are idempotent, unless it would grant access the stored state denies: a refund and a renewal stamped with the same second (Stripe's `created` has one-second resolution) resolve to the refund in either order.
 - `getActiveEntitlements(subjectId)` returns one record per product; when several sources grant it, the one that lasts longest represents it. `updatedAt` records when that source was last written.
 - `BILLING_MIGRATION_SQL` only uses `CREATE TABLE IF NOT EXISTS`. The ledger's table is `edge_billing_entitlement_sources`; 0.3.0 and earlier wrote `edge_billing_entitlements`, which this release no longer reads. To keep rows written by 0.3.0, copy them once: `INSERT OR IGNORE INTO edge_billing_entitlement_sources SELECT subject_id, product_key, provider, COALESCE(external_ref, ''), plan_key, status, expires_at, event_at, updated_at FROM edge_billing_entitlements;`

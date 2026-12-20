@@ -224,6 +224,7 @@ export interface UpsertEntitlementInput {
    * cannot roll that source back.
    */
   eventAt: number;
+  /** Expiry in epoch milliseconds. Omit or pass `null` for a grant without an expiry. */
   expiresAt?: number | null;
   /**
    * The source of this state: the subscription ID, purchase token or `originalTransactionId`. Each source keeps its
@@ -347,6 +348,9 @@ export function createEntitlementLedger(db: BillingD1Like, options: { now?: () =
     },
     upsertEntitlement: async (input) => {
       assertEpochMilliseconds(input.eventAt, "upsertEntitlement eventAt");
+      if (input.expiresAt !== undefined && input.expiresAt !== null) {
+        assertEpochMilliseconds(input.expiresAt, "upsertEntitlement expiresAt");
+      }
       // Per source, a newer event wins. At an equal event time the write applies (so a provider retry is
       // idempotent) unless it would grant access that the stored state of the same moment denies: a refund and a
       // renewal stamped with the same second resolve to the refund, whichever arrives first.
@@ -529,19 +533,25 @@ export interface AppStoreTransactionLike {
  * Maps a StoreKit transaction to the ledger: `revoked` when it has a `revocationDate` (refund or Family Sharing
  * removal), `expired` when `expiresDate` has passed, otherwise `active` until `expiresDate` (or with no expiry for
  * non-consumables). `eventAt` is `signedDate`, `externalRef` is `originalTransactionId` (stable across renewals) and
- * `planKey` is `productId`. Throws `RangeError` when `signedDate` is missing.
+ * `planKey` is `productId`. Throws `RangeError` when `signedDate` is missing or any supplied date is invalid.
  */
 export function appStoreTransactionToEntitlement(
   transaction: AppStoreTransactionLike,
   options: { now?: () => number } = {},
 ): EntitlementUpdate {
   assertEpochMilliseconds(transaction.signedDate, "appStoreTransactionToEntitlement signedDate");
+  if (transaction.expiresDate !== undefined) {
+    assertEpochMilliseconds(transaction.expiresDate, "appStoreTransactionToEntitlement expiresDate");
+  }
+  if (transaction.revocationDate !== undefined) {
+    assertEpochMilliseconds(transaction.revocationDate, "appStoreTransactionToEntitlement revocationDate");
+  }
   if (!transaction.originalTransactionId || !transaction.productId) {
     throw new TypeError("appStoreTransactionToEntitlement requires originalTransactionId and productId");
   }
-  const expiresAt = typeof transaction.expiresDate === "number" ? transaction.expiresDate : null;
+  const expiresAt = transaction.expiresDate ?? null;
   let status: EntitlementStatus = "active";
-  if (typeof transaction.revocationDate === "number") {
+  if (transaction.revocationDate !== undefined) {
     status = "revoked";
   } else if (expiresAt !== null && expiresAt <= (options.now ?? (() => Date.now()))()) {
     status = "expired";

@@ -12,6 +12,7 @@
   "scripts": {
     "build": "pnpm --recursive --if-present run build",
     "check": "pnpm run verify",
+    "check:consumer": "pnpm run pack:local && node scripts/check-consumer.mjs",
     "check:package": "pnpm --filter './packages/*' --if-present run check:package",
     "check:security": "pnpm audit --audit-level low",
     "check:seo": "pnpm --filter @santi020k/edge-website run check:og && pnpm --filter @santi020k/edge-website run audit:seo",
@@ -25,6 +26,7 @@
     "lint:code": "pawl check",
     "lint:spell": "tilde check --cache",
     "lint:unused": "knip",
+    "pack:local": "pnpm --filter './packages/*' run build && pnpm --filter './packages/*' pack --out dist/%v/%s.tgz",
     "pre-commit": "lint-staged --hide-unstaged",
     "pre-push": "pnpm run verify",
     "release:pack": "pnpm --filter './packages/*' pack --dry-run",

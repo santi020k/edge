@@ -5,7 +5,7 @@
       "entry": ["og.config.mjs", "src/pages/**/*.astro", "tests/**/*.ts"]
     },
     "packages/edge": {
-      "entry": ["src/*/index.ts", "src/core/cli/preflight.ts", "tests/**/*.test.ts"]
+      "entry": ["src/*/index.ts", "src/core/cli/preflight.ts", "tests/**/*.test.ts", "scripts/consumer/*.ts"]
     },
     "packages/edge-testing": {
       "entry": ["src/index.ts", "tests/**/*.test.ts"]

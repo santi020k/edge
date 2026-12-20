@@ -95,8 +95,10 @@ such as `` `@santi020k/edge/guard`: ``, so the changelog says where the change i
 1. On each pull request, its summary shows what merging would release.
 2. After each merge to `main`, it applies the pending change files on `release/next`: the new version in every
    `package.json`, each package's `CHANGELOG.md`, and the lockfile. It opens or updates the release pull request and
-   starts CI on that branch.
-3. Merging the release pull request publishes the version. The workflow runs `pnpm verify` on the merged commit,
+   starts CI on that branch. While change files are pending, the workflow waits for the version bump
+   so it cannot publish new code under the previous version.
+3. Merging the release pull request publishes the version. The workflow runs `pnpm verify` and
+   `pnpm run check:consumer` on the merged commit. It installs the packed modules in a clean project,
    publishes the exact tarballs to npm through trusted publishing in the `production` environment, waits until npm
    serves them, then creates the annotated `v<version>` tag and the GitHub Release.
 
@@ -115,7 +117,7 @@ tag, the GitHub Release, and npm first, and continues from what already exists.
   ```sh
   git switch main && git pull --ff-only
   pnpm install --frozen-lockfile
-  pnpm --filter './packages/*' run build
+  pnpm run check:consumer
   pnpm --filter './packages/*' publish --access public
   ```
 

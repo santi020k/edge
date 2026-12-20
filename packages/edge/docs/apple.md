@@ -30,9 +30,7 @@ built-ins and no runtime dependencies besides `@santi020k/edge/core`.
 
 ## Install
 
-```sh
-pnpm add @santi020k/edge hono
-```
+[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
 
 The examples below use a Hono Worker with `@santi020k/edge/core`'s error handler, which turns every `EdgeError` into a
 JSON error response with its status:
@@ -108,6 +106,11 @@ app.post("/purchases/apple", async (c) => {
 result holds the identifiers plus the optional fields you usually need, such as `appAccountToken`, `purchaseDate`,
 `type`, `transactionReason` and `subscriptionGroupIdentifier`. Optional fields appear only when Apple sends them with the
 documented JSON type. For any other field, call `verifyAppleSignedJws` and read its payload yourself.
+
+Transactions can omit `expiresDate` and `revocationDate`. When present, each must be a non-negative safe integer
+in epoch milliseconds. A malformed date rejects the transaction even with `allowExpired` or inside a server
+notification. This keeps an invalid date from turning into a grant without an expiry. The billing helper
+`appStoreTransactionToEntitlement` checks these dates too and throws `RangeError` for invalid values.
 
 ### Renewal info
 
@@ -459,7 +462,7 @@ before relying on it, stub `fetcher` in local development and tests, and monitor
 | `apple_jws_alg`               | 401    | The header `alg` is not `ES256`.                                                              |
 | `apple_jws_signature`         | 401    | The signature does not verify, or is not the 64-byte `r \|\| s` form.                         |
 | `apple_certificate_invalid`   | 401    | The `x5c` chain fails any check in the trust model.                                           |
-| `apple_jws_payload`           | 400    | A required field is missing or has the wrong type, or the environment is unknown.             |
+| `apple_jws_payload`           | 400    | Invalid required field, environment, transaction expiry or revocation date.                   |
 | `apple_bundle_mismatch`       | 403    | The payload belongs to another app, or a notification names no app.                           |
 | `apple_environment_mismatch`  | 403    | The environment differs from `expectedEnvironment` or from the enclosing notification.        |
 | `apple_app_apple_id_mismatch` | 403    | A notification's `appAppleId` differs from `expectedAppAppleId`, or is missing in Production. |

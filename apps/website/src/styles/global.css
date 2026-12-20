@@ -501,6 +501,7 @@ a {
 }
 
 .install-box.footer-install {
+  overflow-wrap: anywhere;
   border-color: hsl(215 20% 26%);
   background: hsl(217 34% 14%);
   color: hsl(44 26% 94%);

@@ -107,6 +107,9 @@ describe("StoreKit 2 JWS verification", () => {
       "pro.monthly",
     );
     await rejectsWithCode(verify(transaction({ transactionId: 42 })), "apple_jws_payload");
+    await rejectsWithCode(verify(transaction({ expiresDate: "invalid" }), { allowExpired: true }), "apple_jws_payload");
+    await rejectsWithCode(verify(transaction({ revocationDate: null })), "apple_jws_payload");
+    assert.equal((await verify(transaction({ expiresDate: undefined }))).expiresDate, undefined);
   });
 
   it("refuses verification keys that are not ECDSA P-256 public keys", async () => {

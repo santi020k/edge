@@ -20,12 +20,23 @@ the version that `quality release publish --dry-run` reads from the package mani
 
 ## 0.6.0 · Consumer installs and preflight
 
-Run `pnpm --filter './packages/*' pack --pack-destination "$out"` with `out` set to a new absolute
-directory outside the workspace. In a fresh project install the runtime tarball and Hono alone.
-Type-check all eight subpaths with strict library checks and load them in a local Worker without Node
-compatibility flags. Verify a synchronous `EnvSchema` parser works without Zod, then add Zod 4 and check
-output inference. A throwing schema must fail `edge-preflight` without printing a planted test value.
-Install the testing tarball as a development dependency and exercise the D1 and R2 fixtures under Node.
+From a checkout with dependencies installed, run `pnpm run check:consumer`. This builds and packs
+both packages. It installs the tarballs in a temporary project using the workspace's locked Hono
+and Zod versions. npm needs registry access for uncached peers. The check removes the project afterward.
+
+- With only Edge and Hono installed, compile all eight public subpaths under strict TypeScript settings.
+  Run a request through a synchronous `EnvSchema` parser in a local Worker without Node compatibility.
+  Make sure the installed `edge-preflight` command fails on a throwing parser without printing its input.
+- Add Zod 4 and the testing tarball as a development dependency. Check that `validateEnv` infers the
+  transformed output type, then use Edge's D1 cache and protected R2 response with the Node fixtures.
+
+### Before switching the guides to npm
+
+Run `pnpm run pack:local` to create the same files that the isolated install uses. Copy the versioned
+tarballs into a fresh project using both quickstart tabs and run `npm ci` with its new lockfile.
+After every package is available at the same version, repeat the install from the registry. Only then
+add npm links and registry commands to the guides, metadata and browser checks. Keep the local path
+for testing changes before publication.
 
 ## 0.7.0 · Worker pilots
 

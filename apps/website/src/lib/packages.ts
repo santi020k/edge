@@ -9,7 +9,7 @@ export interface EdgePackageSummary {
   name: string;
   /** Route segment for the documentation page, `/packages/<slug>/`, and the guide file it renders. */
   slug: string;
-  runtime: "Node 22+ test runtime" | "Web Standard (workerd + Node)";
+  runtime: "Node.js 22.23.4+ tests" | "Web Standard (workerd + Node)";
   summary: string;
   tag: string;
 }
@@ -206,7 +206,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
       "Node 22 fixtures for Worker tests: SQLite-backed D1 migrations, R2, KV, Durable Object state, ES256/RS256/Web Push crypto mocks, fetch mock, and clock.",
     name: "@santi020k/edge-testing",
     slug: "testing",
-    runtime: "Node 22+ test runtime",
+    runtime: "Node.js 22.23.4+ tests",
     summary:
       "Real SQLite-backed D1 that applies your Wrangler migrations, R2, KV, and Durable Object fixtures, Turnstile, Resend, ES256/RS256 JWKS, and Web Push crypto fixtures, plus a controllable clock.",
     tag: "Testing",

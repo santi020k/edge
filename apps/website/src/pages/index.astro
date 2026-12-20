@@ -2,29 +2,9 @@
 import { ButtonLink, CodeTabs } from "@santi020k/lumen-astro";
 import BrandMark from "../components/BrandMark.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { installItems } from "../lib/examples";
 import { edgePackages, packageVersion } from "../lib/packages";
 import { homePage, homeStructuredData } from "../lib/seo";
-
-const installTargets = [
-  {
-    code: `pnpm add @santi020k/edge@${packageVersion} hono`,
-    label: "pnpm",
-    language: "shell",
-    value: "pnpm",
-  },
-  {
-    code: `npm install @santi020k/edge@${packageVersion} hono`,
-    label: "npm",
-    language: "shell",
-    value: "npm",
-  },
-  {
-    code: `yarn add @santi020k/edge@${packageVersion} hono`,
-    label: "Yarn",
-    language: "shell",
-    value: "yarn",
-  },
-] as const;
 
 const workerExamples = [
   {
@@ -138,17 +118,17 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
     <p class="eyebrow">Install</p>
     <h2 id="install-heading" class="section-heading">Add Edge to a Hono Worker</h2>
     <p class="section-intro">
-      Designed alongside <code>@santi020k/auth-cloudflare</code>: Auth owns identity and sessions while Edge owns
-      everything around them.
+      Edge is available from source while the first npm release is pending.
+      Run both steps from your Worker project. The <a href="/quickstart/#install">quickstart</a> covers prerequisites and setup.
     </p>
     <div style="display: grid; gap: 1.25rem;" data-lumen-preset="default" data-lumen-scheme="dark">
       <CodeTabs
         ariaLabel="Package installation commands"
         codeLabel="Install command"
-        items={installTargets}
-        storageKey="edge-install-package-manager"
+        items={installItems}
+        storageKey="edge-local-install"
         theme="lumen"
-        wrap={false}
+        wrap
       />
       <CodeTabs
         ariaLabel="Cloudflare Worker integration examples"

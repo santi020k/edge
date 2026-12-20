@@ -164,6 +164,24 @@ describe("appStoreTransactionToEntitlement", () => {
     assert.equal(lifetime.expiresAt, null);
   });
 
+  it("rejects malformed optional dates on directly decoded transactions", () => {
+    for (const field of ["expiresDate", "revocationDate"]) {
+      for (const value of [
+        "invalid",
+        null,
+        -1,
+        1.5,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        Number.MAX_SAFE_INTEGER + 1,
+      ]) {
+        assert.throws(() => appStoreTransactionToEntitlement({ ...transaction, [field]: value }, { now }), RangeError);
+      }
+    }
+    assert.equal(appStoreTransactionToEntitlement({ ...transaction, expiresDate: 0 }, { now }).status, "expired");
+    assert.equal(appStoreTransactionToEntitlement({ ...transaction, revocationDate: 0 }, { now }).status, "revoked");
+  });
+
   it("requires signedDate, originalTransactionId and productId", () => {
     const { signedDate: _signedDate, ...unsigned } = transaction;
     assert.throws(() => appStoreTransactionToEntitlement(unsigned, { now }), RangeError);

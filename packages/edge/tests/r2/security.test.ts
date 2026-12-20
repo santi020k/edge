@@ -211,6 +211,41 @@ describe("serveProtectedObject", () => {
 });
 
 describe("sweepOrphanObjects", () => {
+  it("rejects invalid cleanup settings before listing any objects", async () => {
+    const input = {
+      bucket: { ...createMockR2Bucket(), list: () => assert.fail("Unexpected list") },
+      isReferenced: () => false,
+      olderThanMs: 1000,
+      prefix: "tmp/",
+    };
+    for (const value of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
+      await assert.rejects(sweepOrphanObjects({ ...input, maxDeletes: value }), /maxDeletes/u);
+      await assert.rejects(sweepOrphanObjects({ ...input, olderThanMs: value }), /olderThanMs/u);
+      await assert.rejects(sweepOrphanObjects({ ...input, now: () => value }), /now/u);
+    }
+    await assert.rejects(sweepOrphanObjects({ ...input, maxDeletes: 0 }), /maxDeletes/u);
+  });
+
+  it("keeps objects with unknown ages and stops at the configured deletion limit", async () => {
+    const clock = createTestClock(1_700_000_000_000);
+    const bucket = createMockR2Bucket(() => clock.date());
+    await bucket.put("tmp/a", "unknown");
+    bucket.setUploadedAt("tmp/a", new Date(Number.NaN));
+    await bucket.put("tmp/b", "first");
+    await bucket.put("tmp/c", "second");
+    const result = await sweepOrphanObjects({
+      bucket,
+      isReferenced: () => false,
+      maxDeletes: 1,
+      now: () => clock.now(),
+      olderThanMs: 0,
+      prefix: "tmp/",
+    });
+    assert.deepEqual(result, { deleted: ["tmp/b"], inspected: 2 });
+    assert.ok(await bucket.head("tmp/a"));
+    assert.ok(await bucket.head("tmp/c"));
+  });
+
   it("chunks deletes to the R2 1000-key limit", async () => {
     const clock = createTestClock(1_700_000_000_000);
     const bucket = createMockR2Bucket(() => clock.date());
