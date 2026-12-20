@@ -193,6 +193,15 @@ describe("verifyAppStoreServerNotification", () => {
     assert.equal(result.status, undefined);
   });
 
+  it("rejects a nested transaction with an invalid expiry or revocation date", async () => {
+    for (const field of ["expiresDate", "revocationDate"]) {
+      for (const value of ["invalid", null, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+        const signed = await dataNotification({ transaction: { [field]: value } });
+        await assert.rejects(verify(signed), rejection("apple_jws_payload"));
+      }
+    }
+  });
+
   it("rejects another app's notification or nested payloads", async () => {
     await assert.rejects(
       verify(await dataNotification({ data: { bundleId: "com.attacker.app" } })),

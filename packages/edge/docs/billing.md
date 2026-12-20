@@ -314,6 +314,32 @@ App Store Server Notifications: `verifyAppStoreServerNotification` checks the bu
 the verified transaction to map the same way. The
 [`@santi020k/edge/apple` guide](https://edge.santi020k.com/packages/apple/#app-store-server-notifications-v2) has the route.
 
+## Importing existing entitlements
+
+Check the units of each source column. A Unix timestamp in seconds is a valid integer, but passing it directly as
+milliseconds makes a recent subscription look decades old. Convert seconds once at the application boundary.
+Keep StoreKit and Google Play timestamps that already use milliseconds unchanged.
+
+For an application that stores seconds and uses `grace_period` for temporary access, map the fields explicitly.
+Check the source values before conversion. Preserve a missing expiry only for a known permanent grant.
+
+```ts
+function ledgerFields(row: {
+  eventSeconds: number;
+  expirySeconds: number | null;
+  status: "active" | "grace_period" | "expired" | "revoked";
+}) {
+  return {
+    eventAt: row.eventSeconds * 1000,
+    expiresAt: row.expirySeconds === null ? null : row.expirySeconds * 1000,
+    status: row.status === "grace_period" ? ("grace" as const) : row.status,
+  };
+}
+```
+
+Test the migration on an isolated database. Compare the old and new access checks one millisecond before expiry
+and at expiry, then replay a webhook to confirm it is skipped. Keep the original tables available for rollback.
+
 ## Behavior and limits
 
 - Verification failures throw `EdgeError` with status `401` and code `billing_signature_malformed`, `billing_signature_invalid`, or `billing_webhook_stale`.

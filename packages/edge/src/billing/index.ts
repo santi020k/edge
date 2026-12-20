@@ -533,19 +533,25 @@ export interface AppStoreTransactionLike {
  * Maps a StoreKit transaction to the ledger: `revoked` when it has a `revocationDate` (refund or Family Sharing
  * removal), `expired` when `expiresDate` has passed, otherwise `active` until `expiresDate` (or with no expiry for
  * non-consumables). `eventAt` is `signedDate`, `externalRef` is `originalTransactionId` (stable across renewals) and
- * `planKey` is `productId`. Throws `RangeError` when `signedDate` is missing.
+ * `planKey` is `productId`. Throws `RangeError` when `signedDate` is missing or any supplied date is invalid.
  */
 export function appStoreTransactionToEntitlement(
   transaction: AppStoreTransactionLike,
   options: { now?: () => number } = {},
 ): EntitlementUpdate {
   assertEpochMilliseconds(transaction.signedDate, "appStoreTransactionToEntitlement signedDate");
+  if (transaction.expiresDate !== undefined) {
+    assertEpochMilliseconds(transaction.expiresDate, "appStoreTransactionToEntitlement expiresDate");
+  }
+  if (transaction.revocationDate !== undefined) {
+    assertEpochMilliseconds(transaction.revocationDate, "appStoreTransactionToEntitlement revocationDate");
+  }
   if (!transaction.originalTransactionId || !transaction.productId) {
     throw new TypeError("appStoreTransactionToEntitlement requires originalTransactionId and productId");
   }
-  const expiresAt = typeof transaction.expiresDate === "number" ? transaction.expiresDate : null;
+  const expiresAt = transaction.expiresDate ?? null;
   let status: EntitlementStatus = "active";
-  if (typeof transaction.revocationDate === "number") {
+  if (transaction.revocationDate !== undefined) {
     status = "revoked";
   } else if (expiresAt !== null && expiresAt <= (options.now ?? (() => Date.now()))()) {
     status = "expired";

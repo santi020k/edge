@@ -178,6 +178,14 @@ describe("App Store Server API endpoints", () => {
     assert.equal(result.revocationReason, 0);
   });
 
+  it("reports an invalid revocation date as a malformed upstream transaction", async () => {
+    const { client } = createClient(async () =>
+      Response.json({ signedTransactionInfo: await apple.sign(transaction({ revocationDate: "invalid" })) }),
+    );
+    const error = await rejectsWith(client.getTransactionInfo(TRANSACTION_ID), "app_store_api_invalid_response", 502);
+    assert.equal(causeCode(error), "apple_jws_payload");
+  });
+
   it("targets the sandbox host and requires sandbox payloads there", async () => {
     const { client, mock } = createClient(
       async () => Response.json({ signedTransactionInfo: await apple.sign(transaction({ environment: "Sandbox" })) }),

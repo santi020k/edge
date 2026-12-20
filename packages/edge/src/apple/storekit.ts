@@ -6,7 +6,7 @@ export type AppStoreEnvironment = "Production" | "Sandbox";
 
 /**
  * The fields of Apple's `JWSTransactionDecodedPayload` that this package returns. Optional fields are copied only when
- * Apple sends them with the documented JSON type; call `verifyAppleSignedJws` for anything else.
+ * Apple sends them with the documented JSON type. Malformed expiry and revocation dates reject the transaction.
  */
 export interface AppStoreTransactionPayload {
   /** The UUID your app set with `appAccountToken(_:)` at purchase time; use it to find the customer on your service. */
@@ -152,6 +152,11 @@ export function incompletePayload(what: string): EdgeError {
   return new EdgeError(`Incomplete App Store ${what} payload`, { code: "apple_jws_payload", status: 400 });
 }
 
+// Dropping a malformed expiry or revocation date in pickFields could grant access indefinitely.
+function isOptionalEpochMilliseconds(value: unknown): boolean {
+  return value === undefined || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
 /**
  * Shared transaction checks. `allowRevoked` is for server-side sources (notifications, App Store Server API) where a
  * refunded transaction is information to act on, not an error.
@@ -166,6 +171,8 @@ export async function verifyTransaction(
     typeof payload.productId !== "string" ||
     typeof payload.transactionId !== "string" ||
     typeof payload.originalTransactionId !== "string" ||
+    !isOptionalEpochMilliseconds(payload.expiresDate) ||
+    !isOptionalEpochMilliseconds(payload.revocationDate) ||
     !isAppStoreEnvironment(payload.environment)
   ) {
     throw incompletePayload("transaction");
