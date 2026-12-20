@@ -115,6 +115,11 @@ hooks:
       - name: Check staged files
         command: pnpm
         args: [run, pre-commit]
+  pre-pull:
+    steps:
+      - name: Check local changes for whitespace errors
+        command: git
+        args: [diff, --check, HEAD, --]
   pre-push:
     steps:
       - name: Run repository verification
