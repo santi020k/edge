@@ -226,8 +226,8 @@ catalogs:
       specifier: 1.0.0
       version: 1.0.0
     '@santi020k/site':
-      specifier: 0.7.0
-      version: 0.7.0
+      specifier: 0.8.0
+      version: 0.8.0
     '@santi020k/tilde':
       specifier: 1.1.0
       version: 1.1.0
@@ -330,7 +330,7 @@ importers:
         version: 6.1.0(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@santi020k/site':
         specifier: 'catalog:'
-        version: 0.7.0(@santi020k/lumen-astro@6.1.0(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(@santi020k/og@2.0.1(@types/node@26.6.12))(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(sharp@0.35.6(@types/node@26.6.12))
+        version: 0.8.0(@santi020k/lumen-astro@6.1.0(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(@santi020k/og@2.0.1(@types/node@26.6.12))(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(sharp@0.35.6(@types/node@26.6.12))
     devDependencies:
       '@astrojs/check':
         specifier: 'catalog:'
@@ -2252,8 +2252,8 @@ packages:
       typescript-eslint:
         optional: true
 
-  '@santi020k/site@0.7.0':
-    resolution: {integrity: sha512-WX8046YZkK7os2OyEQREws8F7PZxJ4S4nT2ARQYOtzocfp7iMwSuFEpbmL/4+qUaX6kNk+XK6HMZBXF3n17OlQ==}
+  '@santi020k/site@0.8.0':
+    resolution: {integrity: sha512-HuhUj4ZRo/YrF1ytQt/7DNtwo7/5VPPJ+tsLIczRDlBr8IcJ2cut27hpGKEuKF3EsBLfImg2Spt1SdhJ7VpCag==}
     engines: {node: '>=22.23.4'}
     peerDependencies:
       '@santi020k/lumen-astro': '>=6.0.0 <7'
@@ -5763,7 +5763,7 @@ snapshots:
       eslint-plugin-astro: 3.2.3(@typescript-eslint/parser@8.76.0(eslint@10.12.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.12.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
       prettier: 3.10.3
 
-  '@santi020k/site@0.7.0(@santi020k/lumen-astro@6.1.0(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(@santi020k/og@2.0.1(@types/node@26.6.12))(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(sharp@0.35.6(@types/node@26.6.12))':
+  '@santi020k/site@0.8.0(@santi020k/lumen-astro@6.1.0(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(@santi020k/og@2.0.1(@types/node@26.6.12))(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(sharp@0.35.6(@types/node@26.6.12))':
     optionalDependencies:
       '@santi020k/lumen-astro': 6.1.0(astro@7.5.2(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@santi020k/og': 2.0.1(@types/node@26.6.12)
