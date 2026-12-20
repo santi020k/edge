@@ -10,6 +10,7 @@ import {
   createLogger,
   createNotFoundHandler,
   EdgeError,
+  type EnvSchema,
   formatPreflightReport,
   fromHex,
   hashIdentifier,
@@ -64,6 +65,21 @@ describe("@santi020k/edge/core crypto", () => {
 });
 
 describe("@santi020k/edge/core env preflight", () => {
+  it("infers the parsed output of Zod transforms and compatible schema adapters", () => {
+    const schema = z.object({ LIMIT: z.string().transform(Number) });
+    const parsed = validateEnv(schema, { LIMIT: "12" });
+    assert.equal(parsed.ok, true);
+    const limit: number = parsed.data.LIMIT;
+    assert.equal(limit, 12);
+
+    const adapter: EnvSchema<string> = {
+      safeParse: (input) => ({ data: String(input).trim(), success: true }),
+    };
+    const value = validateEnv<typeof adapter>(adapter, "  worker ");
+    assert.equal(value.ok, true);
+    assert.equal(value.data.toUpperCase(), "WORKER");
+  });
+
   it("validates environment variables and never leaks secret values in reports", () => {
     const schema = z.object({
       API_ORIGIN: z.string().url(),

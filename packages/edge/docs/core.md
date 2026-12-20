@@ -4,7 +4,7 @@ Web-standard runtime primitives for Hono applications on Cloudflare Workers (als
 
 - **Web Crypto helpers:** `hmacSha256Hex`, `hmacSha256Base64Url`, `sha256Hex`, `timingSafeEqual`, `hashIdentifier`, `randomToken`, `base64UrlEncode`, `base64UrlDecode`.
 - **Error envelopes:** `EdgeError`, `createErrorHandler`, and `createNotFoundHandler`.
-- **Environment preflight:** `validateEnv` and `formatPreflightReport` (Zod 4), `parseEnvFile`, and the `edge-preflight` CLI for CI and deploy scripts.
+- **Environment preflight:** `validateEnv` and `formatPreflightReport` (Zod 4 or a compatible `EnvSchema`), `parseEnvFile`, and the `edge-preflight` CLI for CI and deploy scripts.
 - **Middleware:** `securityHeaders`, `strictCors`, `blockCrossOriginWrites` (CSRF), `requestIdMiddleware`.
 - **Request bodies:** `readJsonBody` reads a size-capped JSON body and validates it with any [Standard Schema](https://standardschema.dev) (Zod 4, Valibot, ArkType), with the same 400/413/415 errors in every app. `readBodyBytes` reads raw bytes for webhook signatures.
 - **Signed tokens:** `createSignedToken` and `verifySignedToken` for short-lived, purpose-bound tokens such as OAuth `state`, invitation links, or WebSocket room access.
@@ -21,7 +21,8 @@ Web-standard runtime primitives for Hono applications on Cloudflare Workers (als
 ## Install
 
 ```sh
-pnpm add @santi020k/edge hono zod
+pnpm add @santi020k/edge hono
+pnpm add zod # Only for the Zod examples below
 ```
 
 ## Usage
@@ -92,6 +93,12 @@ app.post("/things", async (context) => {
 ```
 
 ### Deploy preflight
+
+The `EnvSchema<Output>` type from `@santi020k/edge/core` describes the synchronous `safeParse(input)` method that
+`validateEnv` and the CLI call. It returns `{ success: true, data }` with the parsed output or
+`{ success: false, error: { issues } }` with a path and a safe message for each issue. Zod 4 implements this
+interface directly. If your project already wraps its configuration parser, it can implement the same contract
+without installing Zod. Keep secret values out of issue paths and messages.
 
 Keep the environment schema in its own module, so the Worker and the CLI share it:
 

@@ -6,6 +6,11 @@ dist-test/
 .quality/
 .tilde-cache*
 .wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
 playwright-report/
 test-results/
 quality.sarif

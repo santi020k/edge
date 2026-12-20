@@ -1,5 +1,6 @@
 ---
 import { ButtonLink, CodeTabs } from "@santi020k/lumen-astro";
+import BrandMark from "../components/BrandMark.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { edgePackages, packageVersion } from "../lib/packages";
 import { homePage, homeStructuredData } from "../lib/seo";
@@ -89,55 +90,31 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
   <section class="hero" aria-labelledby="hero-heading">
     <div>
       <p class="eyebrow">Cloudflare Workers · Hono · D1 · R2</p>
-      <h1 id="hero-heading">Shared edge policy. Application-owned state.</h1>
+      <h1 id="hero-heading">Shared edge policy. <span>App-owned state.</span></h1>
       <p class="hero-lead">
-        One Web-Standard package for Cloudflare Workers and Hono, with a subpath per area: env preflight, error
-        envelopes, idempotent writes, AES-GCM vaults, HMAC rate limits, Turnstile, Resend email, protected R2 uploads,
-        App Store and APNs, Web Push and FCM, Workers AI, and billing entitlements.
+        I built Edge to reuse rate limiting, upload checks and webhook handling across my Cloudflare Workers.
+        Each app keeps its own data and credentials.
       </p>
       <div class="hero-actions">
-        <ButtonLink href="/quickstart/" variant="primary">Read quickstart</ButtonLink>
-        <ButtonLink href="/packages/" variant="outline">Browse the modules</ButtonLink>
+        <ButtonLink href="/quickstart/" variant="primary">Quickstart</ButtonLink>
+        <ButtonLink href="/packages/" variant="outline">View modules</ButtonLink>
       </div>
       <div class="hero-meta">
         <span>v{packageVersion}</span>
         <span>MIT License</span>
-        <span>Zero Node-only runtime deps</span>
+        <span>8 modules</span>
       </div>
     </div>
 
-    <aside class="diagram-panel" aria-label="Edge isolation architecture">
-      <p class="diagram-title">Architecture boundary</p>
-      <div class="diagram-grid">
-        <div class="diagram-box">
-          <strong>Shared Edge Policy</strong>
-          <span>Core middleware, HMAC limits, webhook verifiers, R2 &amp; Apple helpers</span>
-        </div>
-        <div class="diagram-box">
-          <strong>Web Standard Crypto</strong>
-          <span>Pure <code>crypto.subtle</code> running identically in workerd &amp; Node 22</span>
-        </div>
-      </div>
-      <div class="diagram-divider">Strict boundary · No shared secrets or databases</div>
-      <div class="diagram-grid">
-        <div class="diagram-box">
-          <strong>App A Worker</strong>
-          <span>Own D1 tables, R2 bucket, Turnstile &amp; Stripe secrets</span>
-        </div>
-        <div class="diagram-box">
-          <strong>App B Worker</strong>
-          <span>Own D1 tables, APNs key, Paddle webhook &amp; routes</span>
-        </div>
-      </div>
-    </aside>
+    <BrandMark illustration />
   </section>
 
   <section class="section" id="packages" aria-labelledby="packages-heading">
     <p class="eyebrow">Modular suite</p>
     <h2 id="packages-heading" class="section-heading">Eight modules and a test kit, one version</h2>
     <p class="section-intro">
-      Adopt only the boundaries a Worker needs. Every runtime package has zero hidden globals and ships strict ESM types
-      verified with <code>publint</code> and <code>attw</code>.
+      Import just the modules a Worker needs from <code>@santi020k/edge</code>. For local tests, add{" "}
+      <code>@santi020k/edge-testing</code> as a development dependency.
     </p>
     <div class="package-grid">
       {edgePackages.map((pkg) => (
@@ -159,7 +136,7 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
 
   <section class="section" id="install" aria-labelledby="install-heading">
     <p class="eyebrow">Install</p>
-    <h2 id="install-heading" class="section-heading">Drop into any Hono Worker in minutes</h2>
+    <h2 id="install-heading" class="section-heading">Add Edge to a Hono Worker</h2>
     <p class="section-intro">
       Designed alongside <code>@santi020k/auth-cloudflare</code>: Auth owns identity and sessions while Edge owns
       everything around them.
@@ -193,7 +170,7 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
         <p>Rate-limit buckets store HMAC-SHA256 digests derived from an application-owned secret, never raw client IPs.</p>
       </article>
       <article class="boundary-card">
-        <h3>Zero secret leaks</h3>
+        <h3>Credential redaction</h3>
         <p>Env preflight reports list variable names only, structured logs scrub credentials, and 500 errors hide internal traces.</p>
       </article>
       <article class="boundary-card">

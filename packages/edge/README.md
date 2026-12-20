@@ -19,7 +19,8 @@ pnpm add -D @santi020k/edge-testing
 | `@santi020k/edge/push`    | Web Push (VAPID, RFC 8291 encryption), FCM HTTP v1, retry decisions, and a D1 store that notifies every device of a user.                                                                                                                | [push](docs/push.md)       |
 | `@santi020k/edge/ai`      | Workers AI translation, chat generation, and yes/no content checks that fail soft, prompt redaction, and a hash-keyed D1 output cache.                                                                                                   | [ai](docs/ai.md)           |
 
-`hono` is a peer dependency. `zod` is an optional peer, used only for the types of `validateEnv` and the preflight CLI.
+`hono` is a peer dependency. Install `zod` only when your own schemas use it. Both `validateEnv` and the
+`edge-preflight` CLI accept Zod 4 schemas and synchronous parsers that implement [`EnvSchema`](docs/core.md#deploy-preflight).
 Test fixtures live in the separate [`@santi020k/edge-testing`](https://www.npmjs.com/package/@santi020k/edge-testing)
 package because they import Node built-ins that must never reach a Worker.
 

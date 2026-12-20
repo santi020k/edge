@@ -60,15 +60,21 @@ const workerItems = [
   securityHeaders,
   strictCors,
 } from "@santi020k/edge/core";
+import type { BillingD1Like } from "@santi020k/edge/billing";
 import { Hono } from "hono";
+import type { z } from "zod";
+import type { envSchema } from "./env.ts";
 
+type Env = z.output<typeof envSchema> & { DB: BillingD1Like };
 export const app = new Hono<{ Bindings: Env }>();
+export default app;
 
 app.use("*", requestLogger({ logger: createLogger({ service: "api" }) }));
 app.use("*", requestIdMiddleware());
 app.use("*", securityHeaders());
 app.use("*", (c, next) => strictCors({ allowedOrigins: [c.env.APP_ORIGIN], credentials: true })(c, next));
-app.use("*", (c, next) => blockCrossOriginWrites({ allowedOrigins: [c.env.APP_ORIGIN] })(c, next));
+// Browser writes require an Origin. The Stripe route verifies its own signature instead.
+app.use("/contact", (c, next) => blockCrossOriginWrites({ allowedOrigins: [c.env.APP_ORIGIN] })(c, next));
 app.onError(createErrorHandler());
 app.notFound(createNotFoundHandler());
 
@@ -88,11 +94,12 @@ app.get(
 
 const guardItems = [
   {
-    code: `import { writeFileSync } from "node:fs";
+    code: `import { mkdirSync, writeFileSync } from "node:fs";
 import { RATE_LIMIT_MIGRATION_SQL } from "@santi020k/edge/guard";
 
 // Run once, then review and commit the file like any other migration.
-writeFileSync("migrations/0001_rate_limits.sql", RATE_LIMIT_MIGRATION_SQL);`,
+mkdirSync("migrations", { recursive: true });
+writeFileSync("migrations/0001_rate_limits.sql", RATE_LIMIT_MIGRATION_SQL, { flag: "wx" });`,
     label: "scripts/add-migration.ts",
     language: "typescript",
     value: "migration",
@@ -108,7 +115,8 @@ app.use("/contact", (c, next) =>
     store: createD1RateLimitStore(c.env.DB),
     windowSeconds: 60,
   })(c, next),
-);`,
+);
+app.post("/contact", (c) => c.body(null, 204));`,
     label: "src/app.ts",
     language: "typescript",
     value: "middleware",
@@ -128,6 +136,10 @@ app.post("/webhooks/stripe", async (c) => {
   });
 
   const event = JSON.parse(rawBody);
+  // This example handles a single plan and subscription activation only.
+  if (event.type !== "customer.subscription.created" || event.data.object.status !== "active") {
+    return c.body(null, 204);
+  }
   const ledger = createEntitlementLedger(c.env.DB);
   if (!(await ledger.recordWebhookEventOnce("stripe", event.id, event.type))) {
     return c.body(null, 204); // already processed
@@ -148,7 +160,7 @@ app.post("/webhooks/stripe", async (c) => {
   }
   return c.body(null, 204);
 });`,
-    label: "src/billing.ts",
+    label: "src/app.ts",
     language: "typescript",
     value: "webhook",
   },
@@ -161,17 +173,23 @@ import { test } from "node:test";
 import { applyD1Migrations, createMockD1Database, readD1Migrations } from "@santi020k/edge-testing";
 import { app } from "../src/app.ts";
 
-test("reports a healthy schema and limits the contact form", async () => {
+test("reports a healthy schema and limits the contact form", async (t) => {
   const db = createMockD1Database();
+  t.after(() => db.close());
   await applyD1Migrations(db, await readD1Migrations("migrations"));
-  const env = { APP_ORIGIN: "https://app.example.com", DB: db, RATE_LIMIT_SECRET: "x".repeat(32) };
+  const env = {
+    APP_ORIGIN: "https://app.example.com",
+    DB: db,
+    RATE_LIMIT_SECRET: "x".repeat(32),
+    STRIPE_WEBHOOK_SECRET: "whsec_test",
+  };
+  const contact = () => app.request("/contact", { headers: { Origin: env.APP_ORIGIN }, method: "POST" }, env);
 
   assert.equal((await app.request("/health", {}, env)).status, 200);
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    await app.request("/contact", { method: "POST" }, env);
+    assert.equal((await contact()).status, 204);
   }
-  assert.equal((await app.request("/contact", { method: "POST" }, env)).status, 429);
-  db.close();
+  assert.equal((await contact()).status, 429);
 });`,
     label: "tests/app.test.ts",
     language: "typescript",
@@ -194,7 +212,8 @@ test("reports a healthy schema and limits the contact form", async () => {
     <p>
       Install <code>@santi020k/edge</code> once and import each area from its own subpath, such as
       <code>@santi020k/edge/core</code> and <code>@santi020k/edge/guard</code>. Workers bundle only the subpaths they
-      import.
+      import. This guide uses Zod 4 for its environment schema. You can omit <code>zod</code> if your own parser
+      implements <a href="/packages/core/#deploy-preflight"><code>EnvSchema</code></a>.
     </p>
     <div data-lumen-preset="default" data-lumen-scheme="dark">
       <CodeTabs
@@ -243,10 +262,10 @@ test("reports a healthy schema and limits the contact form", async () => {
 
     <h2>5. Verify webhooks and record entitlements once</h2>
     <p>
-      Verification uses the raw body and a constant-time comparison. The ledger skips a webhook it has already recorded,
-      forgets it again if processing fails so the provider's retry runs, and keeps each subscription's state in event
-      order, so retries, out-of-order deliveries, and a late event for an old subscription are safe.
-      Add <code>BILLING_MIGRATION_SQL</code> to your migrations the same way.
+      Add <code>BILLING_MIGRATION_SQL</code> to a second migration. This example verifies the raw body before
+      recording the event and grants access for one plan. It assumes your server sets the user ID in subscription
+      metadata. Before going live, check the plan and handle subscription updates and cancellations in your{" "}
+      <a href="/packages/billing/">entitlement ledger</a>.
     </p>
     <div data-lumen-preset="default" data-lumen-scheme="dark">
       <CodeTabs

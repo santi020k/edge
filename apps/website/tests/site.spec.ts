@@ -21,7 +21,7 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
   await page.goto("/");
 
   await expect(page).toHaveTitle("Shared edge policy for Cloudflare Workers · Edge by santi020k");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shared edge policy. Application-owned state.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shared edge policy. App-owned state.");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://edge.santi020k.com/");
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg");
 
@@ -45,35 +45,125 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
   await expect(page.getByText(`npm install @santi020k/edge@${packageVersion}`, { exact: false })).toBeVisible();
 });
 
-test("navigates docs routes, switches themes, and passes axe-core without overflow", async ({ page }) => {
+function collectErrors(page: Page) {
   const consoleErrors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(`${page.url()}: ${message.text()}`);
   });
   page.on("pageerror", (error) => consoleErrors.push(`${page.url()}: ${error.message}`));
-  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  return consoleErrors;
+}
 
-  const packageRoutes = edgePackages.map(({ slug }) => `/packages/${slug}/`);
-  for (const route of ["/", "/quickstart/", "/packages/", "/boundaries/", ...packageRoutes]) {
-    await page.goto(route);
-    const hasOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the header, artwork and manifest match the favicon in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg");
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/site.webmanifest");
+
+    const favicon = await page.request.get("/favicon.svg");
+    const mark = await page.evaluate(
+      (svg) => {
+        const icon = new DOMParser().parseFromString(svg, "image/svg+xml");
+        return {
+          paths: Array.from(icon.querySelectorAll("path"), (path) => [
+            path.getAttribute("d"),
+            path.getAttribute("fill"),
+          ]),
+          tile: icon.querySelector("#tile")?.getAttribute("fill"),
+        };
+      },
+      await favicon.text(),
     );
-    expect(hasOverflow, `Horizontal overflow detected on ${route}`).toBe(false);
+    expect(mark.paths).toHaveLength(2);
+    expect(mark.tile).toMatch(/^#[0-9a-f]{6}$/iu);
+    const manifest = await page.request.get("/site.webmanifest");
+    expect(await manifest.json()).toMatchObject({ theme_color: mark.tile });
+    for (const svg of [page.locator(".masthead-brand svg"), page.locator(".hero-art")]) {
+      await expect(svg).toBeVisible();
+      expect(await svg.locator("rect").first().getAttribute("fill")).toBe(mark.tile);
+      const paths = await svg
+        .locator("path[fill]")
+        .evaluateAll((nodes) => nodes.map((path) => [path.getAttribute("d"), path.getAttribute("fill")]));
+      expect(paths).toEqual(mark.paths);
+    }
+  });
+}
 
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations, `Accessibility violations on ${route}`).toEqual([]);
+const packageRoutes = edgePackages.map(({ slug }) => `/packages/${slug}/`);
+for (const route of ["/", "/quickstart/", "/packages/", "/boundaries/", ...packageRoutes]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`${route} passes accessibility and layout checks in ${colorScheme} mode`, async ({ page }) => {
+      const consoleErrors = collectErrors(page);
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      const response = await page.goto(route);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      );
+      expect(hasOverflow, `Horizontal overflow detected on ${route}`).toBe(false);
+
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations, `Accessibility violations on ${route}`).toEqual([]);
+      expect(consoleErrors, `Script errors on ${route}`).toEqual([]);
+    });
   }
+}
 
+test("switches themes and remembers the selection on the next page", async ({ page }) => {
+  const consoleErrors = collectErrors(page);
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/");
-  const initialTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
   await toggleTheme(page);
-  const toggledTheme = await page.evaluate(() => document.documentElement.dataset.theme);
-  expect(toggledTheme).not.toBe(initialTheme);
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.goto("/quickstart/");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await toggleTheme(page);
+  await expect(html).toHaveAttribute("data-theme", "light");
+  expect(consoleErrors, "Script errors while switching themes").toEqual([]);
+});
 
-  const darkResults = await new AxeBuilder({ page }).analyze();
-  expect(darkResults.violations).toEqual([]);
-  expect(consoleErrors, "Script errors while browsing the docs").toEqual([]);
+for (const { directory, slug, sourcePath } of [
+  { directory: "edge", slug: "guard", sourcePath: "edge/src/guard" },
+  { directory: "edge-testing", slug: "testing", sourcePath: "edge-testing" },
+]) {
+  test(`links the ${slug} guide and its metadata to the published package`, async ({ page }) => {
+    await page.goto(`/packages/${slug}/`);
+    const source = `https://github.com/santi020k/edge/tree/main/packages/${sourcePath}`;
+    const changelog = `https://github.com/santi020k/edge/blob/main/packages/${directory}/CHANGELOG.md`;
+    const npm = `https://www.npmjs.com/package/@santi020k/${directory}`;
+    const links = page.locator(".package-links");
+    await expect(links.getByRole("link", { name: "Source" })).toHaveAttribute("href", source);
+    await expect(links.getByRole("link", { name: "Changelog" })).toHaveAttribute("href", changelog);
+    await expect(links.getByRole("link", { name: "npm" })).toHaveAttribute("href", npm);
+    const metadata = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? "null");
+    expect(metadata["@graph"]).toContainEqual(
+      expect.objectContaining({
+        "@type": "SoftwareSourceCode",
+        codeRepository: source,
+        sameAs: [npm],
+        subjectOf: expect.objectContaining({ url: changelog }),
+      }),
+    );
+  });
+}
+
+test("keeps long exports and guide navigation inside a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const route of ["/packages/", "/packages/r2/"]) {
+    await page.goto(route);
+    await page.evaluate(() => document.fonts.ready);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, route).toBeLessThanOrEqual(1);
+  }
+  const pager = page.getByRole("navigation", { name: "More packages" });
+  await expect(pager.getByRole("link")).toHaveCount(2);
+  await pager.scrollIntoViewIfNeeded();
+  for (const link of await pager.getByRole("link").all()) await expect(link).toBeInViewport({ ratio: 1 });
 });
 
 test("opens each package guide from the package index", async ({ page }) => {

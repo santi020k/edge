@@ -3,7 +3,7 @@ import { getEntry, render } from "astro:content";
 import { Breadcrumb, Icon } from "@santi020k/lumen-astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { type EdgePackageSummary, edgePackages, packageVersion } from "../../lib/packages";
-import { packagePage, packageStructuredData, repositoryUrl } from "../../lib/seo";
+import { packageLinks, packagePage, packageStructuredData } from "../../lib/seo";
 
 export function getStaticPaths() {
   return edgePackages.map((entry) => ({ params: { slug: entry.slug }, props: { pkg: entry } }));
@@ -26,9 +26,7 @@ const outline = headings.filter(({ depth }) => depth === 2 || depth === 3);
 const position = edgePackages.findIndex(({ slug }) => slug === pkg.slug);
 const previous = edgePackages[position - 1];
 const next = edgePackages[position + 1];
-const packageUrl = `${repositoryUrl}/tree/main/packages/${pkg.slug === "testing" ? "edge-testing" : "edge"}`;
-const sourceUrl = pkg.slug === "testing" ? packageUrl : `${packageUrl}/src/${pkg.slug}`;
-const npmName = pkg.slug === "testing" ? pkg.name : "@santi020k/edge";
+const links = packageLinks(pkg);
 ---
 
 <BaseLayout page={packagePage(pkg)} structuredData={packageStructuredData(pkg)}>
@@ -59,13 +57,13 @@ const npmName = pkg.slug === "testing" ? pkg.name : "@santi020k/edge";
       </dl>
       <ul class="package-links">
         <li>
-          <a href={sourceUrl}><Icon decorative name="code-xml" size="sm" />Source</a>
+          <a href={links.source}><Icon decorative name="code-xml" size="sm" />Source</a>
         </li>
         <li>
-          <a href={`${packageUrl}/CHANGELOG.md`}><Icon decorative name="rotate-ccw-clock" size="sm" />Changelog</a>
+          <a href={links.changelog}><Icon decorative name="rotate-ccw-clock" size="sm" />Changelog</a>
         </li>
         <li>
-          <a href={`https://www.npmjs.com/package/${npmName}`}><Icon decorative name="package" size="sm" />npm</a>
+          <a href={links.npm}><Icon decorative name="package" size="sm" />npm</a>
         </li>
       </ul>
       {outline.length > 0 && (

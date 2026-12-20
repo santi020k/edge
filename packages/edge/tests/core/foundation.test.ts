@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -24,7 +24,8 @@ import {
 
 const run = promisify(execFile);
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const cliPath = join(packageRoot, "dist/core/cli/preflight.js");
+const manifest = JSON.parse(await readFile(join(packageRoot, "package.json"), "utf8"));
+const cliPath = join(packageRoot, manifest.bin["edge-preflight"]);
 
 describe("@santi020k/edge/core sortable IDs", () => {
   it("creates prefixed, time-ordered IDs and reads their time back", () => {
@@ -257,6 +258,33 @@ export const envSchema = z.object({ AUTH_SECRET: z.string().min(32), APP_ORIGIN:
       const usage = await run(process.execPath, [cliPath]).catch((error: { code: number; stderr: string }) => error);
       assert.equal((usage as { code: number }).code, 2);
       assert.match((usage as { stderr: string }).stderr, /Usage: edge-preflight/u);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("runs a standalone schema and keeps exceptions from user code out of CLI diagnostics", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "edge-preflight-"));
+    try {
+      const schema = join(directory, "env.mjs");
+      const args = [cliPath, "--schema", schema, "--json"];
+      const env = { TOKEN: "private-test-value" };
+      await writeFile(schema, "export default { safeParse(data) { return { data, success: true }; } };");
+      const valid = await run(process.execPath, args, { env });
+      assert.deepEqual(JSON.parse(valid.stdout), { issues: [], ok: true, service: "worker" });
+
+      await writeFile(schema, "throw new Error(process.env.TOKEN);");
+      await assert.rejects(run(process.execPath, args, { env }), {
+        code: 2,
+        stderr: `[preflight] Could not load the schema module ${schema}\n`,
+        stdout: "",
+      });
+      await writeFile(schema, "export default { safeParse(data) { throw new Error(data.TOKEN); } };");
+      await assert.rejects(run(process.execPath, args, { env }), {
+        code: 2,
+        stderr: "[preflight] Schema validation failed. Check the schema's synchronous safeParse implementation.\n",
+        stdout: "",
+      });
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
