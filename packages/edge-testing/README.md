@@ -4,7 +4,7 @@ Zero-dependency Node.js 22.23.4+ test fixtures for Cloudflare Workers and Hono c
 
 - `createMockD1Database()`: Real in-memory SQLite database (`node:sqlite`) behind a D1-shaped API: `prepare`, `bind`, `first`, `all`, `run`, `batch` (wrapped in a transaction), and `exec`. Call `close()` when done.
 - `createMockR2Bucket()`: In-memory bucket with `put`, `get`, `head`, `delete`, `list` (prefix, limit, cursor; binary key order), HTTP/custom metadata, SHA-256-derived ETags, and `setUploadedAt` for age-based tests.
-- `createFetchMock(handler)`: A `fetch` replacement that records every request (`method`, `url`, lowercase `headers`, text `body`, and raw `bodyBytes`) in `calls` and answers with your single handler function.
+- `createFetchMock(handler)`: A `fetch` replacement that records each dispatched request (`method`, `url`, lowercase `headers`, text `body`, and raw `bodyBytes`) in `calls` and answers with your single handler function.
 - `createTestClock()`: Deterministic clock (`now`, `date`, `advance`, `set`) for rate-limit windows, replay checks, and token expiry.
 - `readD1Migrations(dir)` and `applyD1Migrations(db, migrations)`: Apply a Wrangler `migrations/` directory (or inline SQL) to the mock D1 the way `wrangler d1 migrations apply` does, in name order and once each, recording names in `d1_migrations`.
 - `createMockKvNamespace({ now })`: In-memory KV with `get`, `put` (`expirationTtl`, `expiration`, `metadata`), `delete`, and paginated `list`, enforcing KV's key-size and 60-second minimum expiry rules against your clock. `dump()` returns the live entries.
@@ -57,6 +57,11 @@ const response = await app.request("/contact", { method: "POST" }, { DB: db, TUR
 assert.equal(response.status, 201);
 assert.equal(turnstile.calls.length, 1);
 ```
+
+`createFetchMock` rejects with the caller's abort reason. If the signal is already aborted or
+the upload is interrupted, the handler never runs and `calls` stays unchanged. Once the handler
+starts, cancellation keeps its call record and discards any late response. The handler may still
+finish, so account for its side effects in your test.
 
 ## Recovery after a failed migration
 

@@ -62,6 +62,70 @@ describe("@santi020k/edge-testing", () => {
     }
   });
 
+  it("skips an already cancelled fetch and leaves no recorded call", async () => {
+    const mock = createFetchMock(() => assert.fail("unexpected call"));
+    const reason = new Error("navigation");
+    await assert.rejects(mock.fetch("https://example.com", { signal: AbortSignal.abort(reason) }), (e) => e === reason);
+    assert.deepEqual(mock.calls, []);
+  });
+
+  it("cancels an unfinished upload before dispatch", { timeout: 2000 }, async () => {
+    const mock = createFetchMock(() => assert.fail("unexpected call"));
+    const controller = new AbortController();
+    const reason = new Error("upload cancelled");
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new Uint8Array([1]));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const pending = mock.fetch("https://example.com", {
+      body: stream,
+      duplex: "half",
+      method: "POST",
+      signal: controller.signal,
+    } as RequestInit);
+    controller.abort(reason);
+    await assert.rejects(pending, (e) => e === reason);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(stream.locked, false);
+    assert.equal(cancelled, true);
+    assert.deepEqual(mock.calls, []);
+  });
+
+  it("preserves dispatched calls and cancels a late response", { timeout: 2000 }, async () => {
+    let reply: (r: Response) => void = () => assert.fail("no call");
+    const mock = createFetchMock(
+      () =>
+        new Promise<Response>((resolve) => {
+          reply = resolve;
+        }),
+    );
+    const controller = new AbortController();
+    const pending = mock.fetch("https://example.com", { signal: controller.signal });
+    assert.equal(mock.calls.length, 1);
+    controller.abort();
+    await assert.rejects(pending, { name: "AbortError" });
+    let cancelled = false;
+    reply(
+      new Response(
+        new ReadableStream({
+          cancel() {
+            cancelled = true;
+          },
+        }),
+      ),
+    );
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(cancelled, true);
+    assert.equal(mock.calls.length, 1);
+    mock.reset();
+    assert.equal(mock.calls.length, 0);
+  });
+
   it("applies init overrides when fetch receives a Request", async () => {
     const mock = createFetchMock(() => new Response("ok"));
     await mock.fetch(new Request("https://example.com/a"), { body: "payload", method: "POST" });

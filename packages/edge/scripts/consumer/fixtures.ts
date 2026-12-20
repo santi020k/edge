@@ -7,12 +7,25 @@ import {
   sweepOrphanObjects,
   verifySignedObjectToken,
 } from "@santi020k/edge/r2";
-import { applyD1Migrations, createMockD1Database, createMockR2Bucket, createTestClock } from "@santi020k/edge-testing";
+import {
+  applyD1Migrations,
+  createFetchMock,
+  createMockD1Database,
+  createMockR2Bucket,
+  createTestClock,
+} from "@santi020k/edge-testing";
 import { z } from "zod";
 
 const schema = z.object({ PORT: z.string().transform(Number) });
 const env = validateEnv(schema, { PORT: "8787" });
 if (!env.ok || env.data.PORT.toFixed() !== "8787") throw new Error("Expected a numeric Zod output");
+
+const mock = createFetchMock(() => new Response("unexpected"));
+const reason = new Error("cancelled");
+const cancelled = await mock
+  .fetch("https://example.test/", { signal: AbortSignal.abort(reason) })
+  .catch((error: unknown) => error);
+if (cancelled !== reason || mock.calls.length) throw new Error("Cancelled request reached the mock");
 
 const db = createMockD1Database();
 try {

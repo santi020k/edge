@@ -82,7 +82,7 @@ app.get(
 const NewThing = z.object({ name: z.string().trim().min(1).max(120) });
 
 app.post("/things", async (context) => {
-  const { name } = await readJsonBody(context.req.raw, { maxBytes: 16_384, schema: NewThing });
+  const { name } = await readJsonBody(context.req.raw, { maxBytes: 16_384, schema: NewThing, timeoutMs: 5_000 });
   if (name.toLowerCase() === "admin") {
     throw new EdgeError("That name is reserved", { code: "name_reserved", details: { field: "name" }, status: 409 });
   }
@@ -195,6 +195,12 @@ Cancellation preserves the original reason. Use whole milliseconds from 1 to 2,1
 Read an incoming body once. `readBodyBytes` and `readJsonBody` report `invalid_body` (400) for
 an already consumed or locked stream. An oversized body still fails with `body_too_large` (413)
 even if another reader holds a clone.
+
+Both readers honor `request.signal`. Cancellation before reading leaves the stream untouched.
+Cancellation during a read stops the reader and rejects with the caller's reason.
+Set `timeoutMs` to a whole number between 1 and 2,147,483,647 to limit the entire upload read.
+The timer starts once and expires with `body_timeout` (408) even when chunks keep arriving.
+It excludes JSON parsing and schema validation. Omitting it leaves the read without a timer.
 
 ### Idempotent writes
 
