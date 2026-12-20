@@ -33,6 +33,8 @@ D1 database, reviewed SQL migrations, R2 buckets, secrets, webhook signing keys,
   <a href="#develop">Development</a>
   ·
   <a href="#security-boundary">Security</a>
+  ·
+  <a href="docs/road-to-v1.md">Road to v1</a>
 </p>
 
 ## Packages
@@ -56,8 +58,9 @@ pnpm add -D @santi020k/edge-testing
 | [`@santi020k/edge/ai`](packages/edge/docs/ai.md)             | Workers AI translation, chat generation, and yes/no content checks that fail soft, contact redaction for prompts, and a D1 cache keyed by a hash of the model and input.                                                                                                                                    |
 | [`@santi020k/edge-testing`](packages/edge-testing/README.md) | Node-only test fixtures, a separate dev dependency: SQLite-backed D1 that applies Wrangler migrations, R2, KV, and Durable Object fixtures, Turnstile and Resend mocks, ES256/RS256/VAPID/Web Push crypto fixtures, a fetch mock, and a test clock.                                                         |
 
-`hono` is a peer dependency; `zod` is an optional peer used only for preflight types. Both packages share one fixed
-release version. Sharing them never creates a shared backend or shared database across applications.
+`hono` is a peer dependency. Install `zod` only if your project uses Zod schemas. Both `validateEnv` and
+`edge-preflight` accept Zod 4 or a synchronous parser that implements [`EnvSchema`](packages/edge/docs/core.md#deploy-preflight).
+The two packages share one version. Each application keeps its own backend and database.
 
 ## Workspace
 

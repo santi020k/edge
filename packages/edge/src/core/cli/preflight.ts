@@ -5,14 +5,12 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import type { z } from "zod";
-
-import { type EnvValidationResult, formatPreflightReport, validateEnv } from "../env.js";
+import { type EnvSchema, type EnvValidationResult, formatPreflightReport, validateEnv } from "../env.js";
 import { parseEnvFile } from "../preflight.js";
 
 const USAGE = `Usage: edge-preflight --schema <module> [options]
 
-Validates a Worker's environment against the Zod schema a module exports, and prints
+Validates a Worker's environment against the schema a module exports, and prints
 variable names and reasons only, never values.
 
 Options:
@@ -30,16 +28,21 @@ function print(stream: NodeJS.WriteStream, text: string): void {
   stream.write(`${text}\n`);
 }
 
-function isZodSchema(value: unknown): value is z.ZodType {
+function isEnvSchema(value: unknown): value is EnvSchema {
   return typeof (value as { safeParse?: unknown } | null)?.safeParse === "function";
 }
 
-async function loadSchema(modulePath: string, exportName: string | undefined): Promise<z.ZodType> {
-  const loaded = (await import(pathToFileURL(resolve(modulePath)).href)) as Record<string, unknown>;
+async function loadSchema(modulePath: string, exportName: string | undefined): Promise<EnvSchema> {
+  // A module may throw an error containing an environment value during initialization.
+  const loaded: Record<string, unknown> = await import(pathToFileURL(resolve(modulePath)).href).catch(
+    (error: unknown) => {
+      throw new Error(`Could not load the schema module ${modulePath}`, { cause: error });
+    },
+  );
   const candidate = exportName === undefined ? (loaded.envSchema ?? loaded.default) : loaded[exportName];
-  if (!isZodSchema(candidate)) {
+  if (!isEnvSchema(candidate)) {
     const wanted = exportName ?? "envSchema or the default export";
-    throw new Error(`${modulePath} does not export a Zod schema as ${wanted}`);
+    throw new Error(`${modulePath} does not export a schema with safeParse as ${wanted}`);
   }
   return candidate;
 }
@@ -78,7 +81,15 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const service = values.service ?? "worker";
-  const result: EnvValidationResult<unknown> = validateEnv(schema, environment);
+  let result: EnvValidationResult<unknown>;
+  try {
+    result = validateEnv(schema, environment);
+  } catch (error) {
+    // A user-supplied parser can include its input in the thrown error.
+    throw new Error("Schema validation failed. Check the schema's synchronous safeParse implementation.", {
+      cause: error,
+    });
+  }
   if (values.json) {
     print(process.stdout, JSON.stringify({ issues: result.issues, ok: result.ok, service }));
   } else if (result.ok) {

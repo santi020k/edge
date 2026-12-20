@@ -17,6 +17,7 @@ export interface EdgePackageSummary {
 export const edgePackages: readonly EdgePackageSummary[] = [
   {
     exports: [
+      "EnvSchema",
       "validateEnv",
       "edge-preflight",
       "EdgeError",
@@ -44,7 +45,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     slug: "core",
     runtime: "Web Standard (workerd + Node)",
     summary:
-      "Typed Zod env preflight with a deploy CLI, JSON error envelopes, size-capped JSON bodies, CSRF checks, signed tokens, AES-256-GCM secret vault, PBKDF2 password hashing, safeFetch, remote JWKS checks, Idempotency-Key replay on D1, cron leases, /health probes, strict CORS, redacted logs, and sortable IDs.",
+      "Typed environment checks with a deploy CLI, JSON error envelopes, size-capped JSON bodies, CSRF checks, signed tokens, AES-256-GCM secret vault, PBKDF2 password hashing, safeFetch, remote JWKS checks, Idempotency-Key replay on D1, cron leases, /health probes, strict CORS, redacted logs, and sortable IDs.",
     tag: "Foundation",
   },
   {

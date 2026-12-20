@@ -1,4 +1,11 @@
-import type { z } from "zod";
+/** The synchronous part of a Zod schema used by preflight. Consumers can use Edge without installing Zod. */
+export interface EnvSchema<Output = unknown> {
+  safeParse: (
+    input: unknown,
+  ) =>
+    | { data: Output; success: true }
+    | { error: { issues: readonly { message: string; path: readonly PropertyKey[] }[] }; success: false };
+}
 
 export interface EnvValidationIssue {
   key: string;
@@ -30,11 +37,12 @@ function scrubMessage(message: string, value: unknown): string {
   return message;
 }
 
-/** Validates an environment object with Zod without ever copying secret values into error messages. */
-export function validateEnv<Schema extends z.ZodType>(
+/** Validates an environment with a Zod schema or a compatible synchronous parser. */
+export function validateEnv<Schema extends EnvSchema>(
   schema: Schema,
   input: unknown,
-): EnvValidationResult<z.infer<Schema>> {
+): EnvValidationResult<Schema extends EnvSchema<infer Output> ? Output : never>;
+export function validateEnv(schema: EnvSchema, input: unknown): EnvValidationResult<unknown> {
   const parsed = schema.safeParse(input);
   if (parsed.success) {
     return { data: parsed.data, issues: [], ok: true };

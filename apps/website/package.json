@@ -11,7 +11,7 @@
     "build": "pnpm run generate:icons && pnpm run generate:og && astro build",
     "check:og": "santi-og check --config og.config.mjs",
     "clean": "rm -rf .astro .og-cache.json dist playwright-report public/og test-results",
-    "deploy": "pnpm run build && wrangler deploy",
+    "deploy": "pnpm run build && wrangler deploy --domain edge.santi020k.com",
     "dev": "astro dev --host 127.0.0.1 --port 4395",
     "doctor": "astro-doctor --require-files --no-telemetry --fail-on warning",
     "generate:icons": "node scripts/generate-icons.mjs",

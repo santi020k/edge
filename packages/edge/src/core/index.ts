@@ -22,6 +22,7 @@ export {
   toHex,
 } from "./crypto.js";
 export {
+  type EnvSchema,
   type EnvValidationIssue,
   type EnvValidationResult,
   formatPreflightReport,

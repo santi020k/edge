@@ -37,7 +37,7 @@ same package.
 ### Validate endpoints at subscription time
 
 Validate every browser-supplied `endpoint` before storing it in D1 so a malicious client cannot turn your Worker into
-an SSRF proxy:
+an SSRF proxy. The example below uses the optional `zod` peer (`pnpm add zod`).
 
 ```ts
 import { isAllowedWebPushEndpoint } from "@santi020k/edge/push";
