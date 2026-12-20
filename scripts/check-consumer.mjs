@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,11 +87,19 @@ try {
     }),
   );
 
-  install("./santi020k-edge.tgz", await peer("hono"));
   const consumer = createRequire(join(directory, "package.json"));
-  assert.throws(() => consumer.resolve("zod"), { code: "MODULE_NOT_FOUND" });
-  await compile("worker.ts");
-  await checkWorker();
+  async function verifyHono(hono) {
+    install("./santi020k-edge.tgz", hono);
+    const manifest = JSON.parse(await readFile("node_modules/hono/package.json", "utf8"));
+    assert.equal(`hono@${manifest.version}`, hono);
+    assert.throws(() => consumer.resolve("zod"), { code: "MODULE_NOT_FOUND" });
+    await compile("worker.ts");
+    await checkWorker();
+    console.log(`Verified Worker with ${hono} without Zod.`);
+  }
+  // Exercise both supported Hono majors. The workspace tracks the newer one.
+  await verifyHono("hono@4.13.16");
+  await verifyHono(await peer("hono"));
   await checkPreflight();
 
   install(await peer("zod"));
@@ -104,6 +112,33 @@ try {
   );
   await compile("fixtures.ts");
   execFileSync(process.execPath, ["fixtures.js"], { stdio: "inherit" });
+
+  // Keep this after the isolated installs. A previous release must never satisfy a missing peer.
+  install("previous-edge@npm:@santi020k/edge@0.7.0", "previous-testing@npm:@santi020k/edge-testing@0.7.0");
+  // Compare distinct declarations even while a feature branch still has the published version number.
+  await cp("node_modules/previous-edge/dist", "previous", { recursive: true });
+  await cp("node_modules/previous-testing/dist", "previous-testing", { recursive: true });
+  const checks = ["core", "guard", "email", "r2", "apple", "billing", "push", "ai"].map(
+    (name) =>
+      `type ${name} = Compatible<typeof import("./previous/${name}/index.js"), typeof import("@santi020k/edge/${name}")>;`,
+  );
+  await writeFile(
+    "compatibility.ts",
+    [
+      // A class's private state has a different identity in each tarball. Compare its public
+      // constructor, instance members and static members, keeping ordinary functions intact.
+      "type Public<T> = T extends new (...args: infer A) => infer R",
+      '  ? (new (...args: A) => Pick<R, keyof R>) & Omit<T, "prototype">',
+      "  : T;",
+      "type Compatible<Old, Next extends { [K in keyof Old]: Public<Old[K]> }> = Next;",
+      ...checks,
+      'type Testing = Compatible<typeof import("./previous-testing/index.js"), typeof import("@santi020k/edge-testing")>;',
+    ].join("\n"),
+  );
+  execFileSync(process.execPath, [join(dependencies, "typescript-7/bin/tsc"), "-p", ".", "--noEmit"], {
+    stdio: "inherit",
+  });
+  console.log("Checked packed Edge and Edge Testing exports against 0.7.0.");
   console.log(`Verified Edge ${runtime.version} in a standalone Worker and Node project.`);
 } finally {
   process.chdir(root);

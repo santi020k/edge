@@ -182,8 +182,19 @@ const response = await safeFetch("https://graph.facebook.com/v25.0/me", {
   headers: { Authorization: `Bearer ${token}` },
   retries: 2,
   timeoutMs: 10_000,
+  totalTimeoutMs: 15_000,
 });
 ```
+
+`timeoutMs` applies to each attempt. The optional `totalTimeoutMs` covers all attempts and waits
+through receipt of the final response headers. Expiry rejects the call with `upstream_timeout` (504).
+After headers arrive, the caller owns the response body and must handle stream errors.
+Pass the incoming request's `signal` to cancel outstanding work, including a pending retry.
+Cancellation preserves the original reason. Use whole milliseconds from 1 to 2,147,483,647.
+
+Read an incoming body once. `readBodyBytes` and `readJsonBody` report `invalid_body` (400) for
+an already consumed or locked stream. An oversized body still fails with `body_too_large` (413)
+even if another reader holds a clone.
 
 ### Idempotent writes
 

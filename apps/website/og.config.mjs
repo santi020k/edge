@@ -17,6 +17,7 @@ const { version } = JSON.parse(readFileSync(new URL(packageManifest, import.meta
 
 export default definePresetConfig({
   cache: {
+    sourceRoot: "../..",
     sources: ["og.config.mjs", packageManifest, "public/favicon.svg", "src/lib/packages.ts", "src/lib/seo.ts"],
   },
   cards: [
