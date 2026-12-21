@@ -16,25 +16,25 @@ export type EnvValidationResult<T> =
   | { data: T; issues: []; ok: true }
   | { data?: undefined; issues: EnvValidationIssue[]; ok: false };
 
-const MIN_SCRUB_LENGTH = 4;
-
-function readPath(input: unknown, path: readonly PropertyKey[]): unknown {
-  let current = input;
-  for (const segment of path) {
-    if (current === null || typeof current !== "object") {
-      return undefined;
-    }
-    current = (current as Record<PropertyKey, unknown>)[segment];
+// A schema can interpolate any input into a message, including siblings or transformed
+// values. Keep field names and derive the explanation from a closed set of reasons.
+function issueReason(issue: { path: readonly PropertyKey[] }, input: unknown): string {
+  const key = issue.path[0];
+  if (key !== undefined && typeof input === "object" && input !== null && !Object.hasOwn(input, key)) {
+    return "Missing value";
   }
-  return current;
-}
-
-/** Defense in depth: custom Zod messages could interpolate the offending input, so strip it if present. */
-function scrubMessage(message: string, value: unknown): string {
-  if (typeof value === "string" && value.length >= MIN_SCRUB_LENGTH && message.includes(value)) {
-    return message.replaceAll(value, "[REDACTED]");
+  switch ("code" in issue ? issue.code : undefined) {
+    case "too_small":
+      return "Value below the minimum";
+    case "too_big":
+      return "Value above the maximum";
+    case "invalid_format":
+      return "Invalid format";
+    case "invalid_type":
+      return "Invalid type";
+    default:
+      return "Invalid value";
   }
-  return message;
 }
 
 /** Validates an environment with a Zod schema or a compatible synchronous parser. */
@@ -49,7 +49,7 @@ export function validateEnv(schema: EnvSchema, input: unknown): EnvValidationRes
   }
   const issues: EnvValidationIssue[] = parsed.error.issues.map((issue) => ({
     key: issue.path.length > 0 ? issue.path.map(String).join(".") : "(root)",
-    message: scrubMessage(issue.message, readPath(input, issue.path)),
+    message: issueReason(issue, input),
   }));
   return { issues, ok: false };
 }

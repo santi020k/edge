@@ -63,7 +63,13 @@ export function parseRetryAfterMs(headerValue: string | null | undefined, nowMs 
   if (DELTA_SECONDS_PATTERN.test(trimmed)) {
     return Number(trimmed) * 1000;
   }
-  const timestamp = Date.parse(trimmed);
+  // Date.parse also accepts decimal numbers and local calendar dates. Only parse HTTP dates.
+  const httpDate =
+    /^(?:[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4}|[A-Za-z]+, \d{2}-[A-Za-z]{3}-\d{2}) \d{2}:\d{2}:\d{2} GMT$/u;
+  const legacyDate = /^[A-Za-z]{3} [A-Za-z]{3} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}$/u;
+  const legacy = legacyDate.test(trimmed);
+  if (!legacy && !httpDate.test(trimmed)) return undefined;
+  const timestamp = Date.parse(legacy ? `${trimmed} GMT` : trimmed);
   if (!Number.isFinite(timestamp)) {
     return undefined;
   }
@@ -246,6 +252,8 @@ export async function safeFetch(url: string | URL, options: SafeFetchOptions = {
       response = await withSignal(signal, async () => {
         const result = await fetcher(parsedUrl.href, {
           ...(options.body === undefined ? {} : { body: options.body }),
+          // Node requires half duplex for a one-shot upload. Other body types keep their usual init.
+          ...(options.body instanceof ReadableStream ? { duplex: "half" } : {}),
           ...(options.headers === undefined ? {} : { headers: options.headers }),
           method: options.method ?? "GET",
           redirect: "manual",

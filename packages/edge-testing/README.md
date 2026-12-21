@@ -1,6 +1,12 @@
 # `@santi020k/edge-testing`
 
-Zero-dependency Node.js 22.23.4+ test fixtures for Cloudflare Workers and Hono code. Unlike `@santi020k/edge`, its runtime code imports Node built-ins (`node:sqlite`, `node:fs`); use it in tests, never in Worker code.
+Node.js 22.23.4+ test fixtures for Cloudflare Workers and Hono code. Install the fixtures on their
+own or as a development dependency alongside `@santi020k/edge`. They use `node:sqlite` and
+`node:fs` and have no runtime package dependencies. A standalone test project can omit Hono,
+Zod and the Edge runtime. Keep imports in Node tests so the Worker stays portable.
+
+Edge and Edge Testing share a release version. When a project uses both, update both together.
+The separate install lets a production deployment omit all test code.
 
 - `createMockD1Database()`: Real in-memory SQLite database (`node:sqlite`) behind a D1-shaped API: `prepare`, `bind`, `first`, `all`, `run`, `batch` (wrapped in a transaction), and `exec`. Call `close()` when done.
 - `createMockR2Bucket()`: In-memory bucket with `put`, `get`, `head`, `delete`, `list` (prefix, limit, cursor; binary key order), HTTP/custom metadata, SHA-256-derived ETags, and `setUploadedAt` for age-based tests.

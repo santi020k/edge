@@ -176,8 +176,24 @@ describe("safeFetch and parseRetryAfterMs", () => {
     assert.equal(parseRetryAfterMs("0", now), 0);
     assert.equal(parseRetryAfterMs("Mon, 01 Jun 2026 12:00:45 GMT", now), 45_000);
     assert.equal(parseRetryAfterMs("Mon, 01 Jun 2026 11:00:00 GMT", now), 0);
+    assert.equal(parseRetryAfterMs("Monday, 01-Jun-26 12:00:45 GMT", now), 45_000);
+    assert.equal(parseRetryAfterMs("Mon Jun  1 12:00:45 2026", now), 45_000);
     assert.equal(parseRetryAfterMs("invalid", now), undefined);
+    for (const malformed of ["-1", "1.5", "2026-06-02", "+45", "09/13/2030"]) {
+      assert.equal(parseRetryAfterMs(malformed, now), undefined);
+    }
     assert.equal(parseRetryAfterMs(null, now), undefined);
+  });
+
+  it("uploads a stream exactly once through a standards-based Node fetcher", async () => {
+    const fetcher = createFetchMock(() => new Response(null, { status: 204 }));
+    const body = new Blob(["one ", "two"]).stream();
+    const response = await safeFetch("https://example.test/upload", { body, fetcher: fetcher.fetch, method: "PUT" });
+    assert.equal(response.status, 204);
+    assert.deepEqual(
+      fetcher.calls.map((call) => call.body),
+      ["one two"],
+    );
   });
 
   it("blocks non-HTTPS, credentials, disallowed hosts, and 3xx redirects by default", async () => {
