@@ -26,4 +26,11 @@ Every subpath uses only Web Standard APIs, so it runs the same in Cloudflare `wo
 application still owns its D1 database, reviewed migrations, R2 buckets, secrets, and keys; sharing this package never
 shares state between applications.
 
+## Upgrading from 0.9
+
+Keep the same eight imports, Hono 4 or 5 and existing D1 migrations. For automation, use the
+`edge-preflight` exit status, `ok` and issue keys. Validation messages are now fixed descriptions
+so custom schema errors cannot echo input values. Set retries to zero for streamed uploads.
+If you use `@santi020k/edge-testing`, update it alongside the runtime in development dependencies.
+
 Documentation: [edge.santi020k.com](https://edge.santi020k.com). License: MIT.

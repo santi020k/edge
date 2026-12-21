@@ -6,7 +6,7 @@ Web-standard runtime primitives for Hono applications on Cloudflare Workers (als
 - **Error envelopes:** `EdgeError`, `createErrorHandler`, and `createNotFoundHandler`.
 - **Environment preflight:** `validateEnv` and `formatPreflightReport` (Zod 4 or a compatible `EnvSchema`), `parseEnvFile`, and the `edge-preflight` CLI for CI and deploy scripts.
 - **Middleware:** `securityHeaders`, `strictCors`, `blockCrossOriginWrites` (CSRF), `requestIdMiddleware`.
-- **Request bodies:** `readJsonBody` reads a size-capped JSON body and validates it with any [Standard Schema](https://standardschema.dev) (Zod 4, Valibot, ArkType), with the same 400/413/415 errors in every app. `readBodyBytes` reads raw bytes for webhook signatures.
+- **Request bodies:** `readJsonBody` reads a size-capped JSON body and validates it with any [Standard Schema](https://standardschema.dev) (Zod 4, Valibot, ArkType), with the same 400/408/413/415 errors in every app. `readBodyBytes` reads raw bytes for webhook signatures.
 - **Signed tokens:** `createSignedToken` and `verifySignedToken` for short-lived, purpose-bound tokens such as OAuth `state`, invitation links, or WebSocket room access.
 - **Secret vault:** `createSecretVault` encrypts stored OAuth tokens and provider credentials at rest with AES-256-GCM, HKDF-SHA-256 key derivation, associated authenticated data (`aad`), and zero-downtime key rotation (`previousSecrets` + `reseal`).
 - **Password hashing:** `hashPassword` and `verifyPassword` for Workers-compatible PBKDF2-SHA256 (`100_000` iterations, canonical base64url, constant-time verify).
@@ -120,9 +120,14 @@ pnpm exec edge-preflight --schema src/env.ts --env-file .dev.vars --ignore-proce
 
 ```text
 [preflight] api: 2 invalid or missing environment variable(s)
-  - RESEND_API_KEY: Invalid input: expected string, received undefined
-  - SESSION_SECRET: Too small: expected string to have >=32 characters
+  - RESEND_API_KEY: Missing value
+  - SESSION_SECRET: Value below the minimum
 ```
+
+Use the exit status, `ok` and `issues[].key` for automation. The CLI and `validateEnv` report
+fixed reasons such as `Missing value` or `Invalid format`. Custom validation messages can contain
+credentials from other fields, so they stay out of reports. Keep schema paths and service names
+static and free of private values.
 
 It exits `0` when valid, `1` when invalid, and `2` on a usage or loading error, and `--json` prints `{ ok, service, issues }`. A `.ts` schema module loads through Node's built-in type stripping (Node 22.18+), so it must use erasable syntax only; otherwise point `--schema` at built JavaScript. Env files are read in order, and `process.env` overrides them unless you pass `--ignore-process-env`. Unknown keys are ignored as long as the schema is not `.strict()`. Inside a Worker, call `validateEnv(envSchema, env)` and `formatPreflightReport("api", result)` directly.
 
@@ -185,6 +190,10 @@ const response = await safeFetch("https://graph.facebook.com/v25.0/me", {
   totalTimeoutMs: 15_000,
 });
 ```
+
+A `ReadableStream` upload is single use. Send it with zero retries. The same call works in
+Workers and in Node. The retry parser accepts integer seconds and HTTP dates. A malformed
+`Retry-After` header leaves the configured backoff in effect.
 
 `timeoutMs` applies to each attempt. The optional `totalTimeoutMs` covers all attempts and waits
 through receipt of the final response headers. Expiry rejects the call with `upstream_timeout` (504).

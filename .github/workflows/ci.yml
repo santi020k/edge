@@ -41,9 +41,9 @@ jobs:
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Run Quality
-        uses: santi020k/quality@9a2106785c2493d8c7aff3a0dc6c8b9e66c73aab # v4.4.0
+        uses: santi020k/quality@3705db634bd082c1b08a7ab688730a638ff918d5 # v4.5.0
         with:
-          version: v4.4.0
+          version: v4.5.0
           changed-only: false
           fail-level: warning
           report-level: warning

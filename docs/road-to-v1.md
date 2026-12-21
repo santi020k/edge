@@ -1,36 +1,42 @@
-# Edge release plan
+# Edge 1.0 release review
 
-## Published baseline
+The compatibility baseline is [Edge and Edge Testing 0.9.0](https://github.com/santi020k/edge/releases/tag/v0.9.0).
+The [release workflow](../CONTRIBUTING.md#releasing) versions them together.
 
-[0.6.0](https://github.com/santi020k/edge/releases/tag/v0.6.0) established the isolated Worker and
-Node install checks. [0.7.0](https://github.com/santi020k/edge/releases/tag/v0.7.0) added required
-upload streams and whole-file Miniflare migrations. The runtime and testing packages ship together.
-[0.8.0](https://github.com/santi020k/edge/releases/tag/v0.8.0) added total deadlines for outgoing
-requests and recovery after a failed migration file in SQLite and Miniflare.
+## Public surface
 
-## 0.9.0 · Incoming request bodies
+| Area         | Keep compatible through 1.x                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Worker       | The eight `@santi020k/edge` imports for core, guard, email, R2, Apple, billing, push and AI, their public types and the Hono 4 and 5 peers |
+| Requests     | Error codes, HTTP statuses, envelope fields, caller cancellation, opt-in upload deadlines and the default policy against automatic retries |
+| Persistence  | Existing migration names and stored records, duplicate webhook detection, signed object scope and expiry                                   |
+| Preflight    | The `edge-preflight` command, flags, exit statuses and JSON fields                                                                         |
+| Node testing | `@santi020k/edge-testing` as an independent development dependency, with no Worker or Hono dependency                                      |
 
-Keep the incoming read deadline opt-in. Check caller cancellation, a stalled upload, chunk buffer
-reuse and exact byte limits. In Edge Testing, distinguish a cancelled upload from a request that
-already reached its handler.
+Use documented entry points. Error prose, internal modules and mock implementation details may
+change. Removals, new required arguments and incompatible behavior require a major release.
+Keep D1 migrations additive and review them in the application that owns the database.
 
-Run `pnpm check` and `pnpm run check:consumer`. The packed Worker must handle a stalled upload
-with Hono 4 and 5, without Zod or Node compatibility. Exercise all eight runtime subpaths and
-the preflight command. Keep secrets out of diagnostics.
+## Upgrade and recovery
 
-Run the Node fixture with Zod 4 and Edge Testing. Check migration replay, duplicate billing events,
-authorized R2 reads and orphan cleanup. Compare both packages with 0.8.0, including exported values
-and types, public class members, command paths, engines and peers.
+Keep all existing import paths. Update both packages together where both are used. The fixtures
+use Node's local SQLite and file APIs. The Worker runs with no Node compatibility flag.
+Use the preflight status and issue keys in automation. Reports use fixed reasons so schema
+messages cannot echo inputs. A streamed upload is single use. Choose a replayable body if a
+request needs retries and ensure the receiving service can handle duplicates.
 
-## 1.0.0 · Compatibility
+## Release checks
 
-1. Upgrade two Worker applications in isolated copies. Run their API tests, restore the previous
-   manifests and lockfiles and repeat. Keep live databases, buckets and provider credentials out
-   of this rehearsal.
-2. Run both versions against the same synthetic data. Check stored records, duplicate events,
-   signed downloads, error codes and CLI exit statuses. Review type-only exports and ensure that
-   the Worker bundle excludes the CLI, Node built-ins and testing helpers.
-3. Record the exact revisions, versions, tests and recovery steps. Follow
-   [Releasing](../CONTRIBUTING.md#releasing). Verify both npm archives, their provenance, the Git
-   tag and the live documentation revision. If npm accepts a package before serving it, wait for
-   the registry and retry the failed job. Keep the same release version and tag.
+1. Run `pnpm check` with Chromium installed. It includes runtime, fixture, Miniflare, website,
+   accessibility and package checks.
+2. Run `pnpm run check:consumer`. This installs the testing package alone, then exercises all
+   eight Worker modules on Hono 4 and 5 without Zod or Node compatibility. It checks the CLI's
+   three exit statuses, Node fixtures with Zod, public ESM exports and TypeScript declarations.
+   Each version must read the other's synthetic D1 records and signed downloads, reject
+   duplicate events and enforce expiry.
+3. Review the release PR and both changelogs. After publication, verify both archives, npm
+   provenance, the shared tag and the live documentation revision. Recheck both packages from
+   the registry with `node scripts/check-consumer.mjs --registry` from that tag.
+4. For an application rollback, restore the previous manifests and lockfile together. Keep the
+   database, migration history and object keys intact. If only one archive reaches npm, allow
+   registry propagation and rerun the release workflow at the same revision. Keep the tag.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 function manifest(directory) {
@@ -11,12 +12,24 @@ function manifest(directory) {
 
 // typeof import(...) checks runtime values. Check the type-only exports separately,
 // including aliases that the entry point re-exports from an internal module.
-export function checkContract(cwd, name, previous, declarations) {
+export async function checkContract(cwd, name, previous, declarations) {
   const current = join(cwd, "node_modules", name);
   const baseline = join(cwd, "node_modules", previous);
   const before = manifest(baseline);
   const after = manifest(current);
-  for (const field of ["name", "type", "engines", "bin", "peerDependencies", "peerDependenciesMeta", "sideEffects"]) {
+  for (const field of [
+    "name",
+    "type",
+    "main",
+    "types",
+    "engines",
+    "bin",
+    "dependencies",
+    "optionalDependencies",
+    "peerDependencies",
+    "peerDependenciesMeta",
+    "sideEffects",
+  ]) {
     assert.deepEqual(after[field], before[field], `${name} changed ${field}`);
   }
   const entries = [];
@@ -30,10 +43,23 @@ export function checkContract(cwd, name, previous, declarations) {
     // Baseline declarations are outside node_modules to prevent package ID deduplication.
     entries.push({
       label,
+      js: entry.import,
       old: resolve(cwd, declarations, entry.types.replace(/^\.\/dist\//u, "")),
       next: resolve(current, entry.types),
     });
   }
+  // A stale declaration can describe a function missing from the published JavaScript.
+  await Promise.all(
+    entries.map(async ({ label, js }) => {
+      const [oldModule, nextModule] = await Promise.all(
+        [baseline, current].map((dir) => import(pathToFileURL(resolve(dir, js)).href)),
+      );
+      for (const key of Object.keys(oldModule)) {
+        assert.ok(Object.hasOwn(nextModule, key), `${label} lost runtime export ${key}`);
+        assert.equal(typeof nextModule[key], typeof oldModule[key], `${label} changed runtime export ${key}`);
+      }
+    }),
+  );
   const program = ts.createProgram(
     entries.flatMap(({ old, next }) => [old, next]),
     {

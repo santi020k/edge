@@ -109,10 +109,12 @@ app.post("/contact", (c) => c.body(null, 204));`,
 
 const billingItems = [
   {
-    code: `import { createEntitlementLedger, verifyStripeWebhook } from "@santi020k/edge/billing";
+    code: `import { readBodyBytes } from "@santi020k/edge/core";
+import { createEntitlementLedger, verifyStripeWebhook } from "@santi020k/edge/billing";
 
 app.post("/webhooks/stripe", async (c) => {
-  const rawBody = await c.req.text();
+  const bytes = await readBodyBytes(c.req.raw, { maxBytes: 1_048_576, requireBody: true, timeoutMs: 5_000 });
+  const rawBody = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   await verifyStripeWebhook({
     payload: rawBody,
     secret: c.env.STRIPE_WEBHOOK_SECRET,
@@ -196,7 +198,8 @@ test("reports a healthy schema and limits the contact form", async (t) => {
     <p>
       Run the npm commands in your Worker project with Node.js {workspace.engines.node.replace(">=", "")} or newer.
       Only Node.js tests need <code>@santi020k/edge-testing</code>. Its fixtures use Node APIs such as
-      {" "}<code>node:sqlite</code>. Keep them in your development dependencies.
+      {" "}<code>node:sqlite</code>. Keep them in your development dependencies. The two packages
+      share a version. A standalone test project can install the fixtures on their own.
     </p>
     <p>
       To try a local checkout at <code>../edge</code>, use the local build tab with
@@ -255,7 +258,8 @@ test("reports a healthy schema and limits the contact form", async (t) => {
 
     <h2>5. Verify webhooks and record entitlements once</h2>
     <p>
-      Add <code>BILLING_MIGRATION_SQL</code> to a second migration. This example verifies the raw body before
+      Add <code>BILLING_MIGRATION_SQL</code> to a second migration. The sample limits the upload
+      to 1 MiB and five seconds. Adjust those limits for your service. It verifies the raw body before
       recording the event and grants access for one plan. It assumes your server sets the user ID in subscription
       metadata. Before going live, check the plan and handle subscription updates and cancellations in your{" "}
       <a href="/packages/billing/">entitlement ledger</a>.
