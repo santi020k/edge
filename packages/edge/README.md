@@ -3,7 +3,7 @@
 Reusable Cloudflare Workers and Hono primitives with application-owned state. One package, one version, and one
 subpath per area, so a Worker imports only what it uses and bundles nothing else.
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Run `npm install @santi020k/edge hono@4` in your Worker project.
 Add `@santi020k/edge-testing` as a development dependency for local fixtures.
 
 | Import                    | What it holds                                                                                                                                                                                                                            | Guide                      |
@@ -25,5 +25,12 @@ package because they import Node built-ins that must never reach a Worker.
 Every subpath uses only Web Standard APIs, so it runs the same in Cloudflare `workerd` and Node.js 22.23.4+. Each
 application still owns its D1 database, reviewed migrations, R2 buckets, secrets, and keys; sharing this package never
 shares state between applications.
+
+## Upgrading from 0.9
+
+Keep the same eight imports, Hono 4 or 5 and existing D1 migrations. For automation, use the
+`edge-preflight` exit status, `ok` and issue keys. Validation messages are now fixed descriptions
+so custom schema errors cannot echo input values. Set retries to zero for streamed uploads.
+If you use `@santi020k/edge-testing`, update it alongside the runtime in development dependencies.
 
 Documentation: [edge.santi020k.com](https://edge.santi020k.com). License: MIT.

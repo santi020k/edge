@@ -50,6 +50,26 @@ function cloneRow<T>(row: Record<string, unknown>): T {
   return { ...row } as T;
 }
 
+// Keep the native handle private to the test kit. Migration scripts need exec()
+// for multiline SQL and triggers, while prepare() handles a single statement.
+const mockConnections = new WeakMap<D1DatabaseLike, DatabaseSync>();
+
+export function applyMockMigration(db: D1DatabaseLike, sql: string, recordSql: string, name: string): boolean {
+  const sqlite = mockConnections.get(db);
+  if (!sqlite) return false;
+  // Keep the whole file and its tracking row together, even inside an outer transaction.
+  sqlite.exec("SAVEPOINT edge_migration");
+  try {
+    sqlite.exec(sql);
+    sqlite.prepare(recordSql).run(name);
+    sqlite.exec("RELEASE edge_migration");
+  } catch (error) {
+    if (sqlite.isTransaction) sqlite.exec("ROLLBACK TO edge_migration; RELEASE edge_migration");
+    throw error;
+  }
+  return true;
+}
+
 export function createMockD1Database(): MockD1Database {
   const sqlite = new DatabaseSync(":memory:");
 
@@ -92,7 +112,7 @@ export function createMockD1Database(): MockD1Database {
     },
   });
 
-  return {
+  const database: MockD1Database = {
     batch: async <T = Record<string, unknown>>(statements: readonly D1PreparedStatementLike[]) => {
       const results: D1Result<T>[] = [];
       sqlite.exec("BEGIN");
@@ -117,4 +137,6 @@ export function createMockD1Database(): MockD1Database {
     },
     prepare: (query: string) => makeStatement(query, []),
   };
+  mockConnections.set(database, sqlite);
+  return database;
 }

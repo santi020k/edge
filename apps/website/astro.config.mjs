@@ -1,10 +1,10 @@
 import { satteri } from "@astrojs/markdown-satteri";
 import sitemap from "@astrojs/sitemap";
+import { santiSite, scrollableTables } from "@santi020k/site/astro";
 import { defineConfig } from "astro/config";
-import { scrollableTables } from "./src/lib/scrollable-tables.mjs";
 
 export default defineConfig({
-  integrations: [sitemap()],
+  integrations: [sitemap(), santiSite()],
   markdown: {
     // Package pages render each package README. The plugin is a factory, so each document starts a fresh count.
     processor: satteri({ hastPlugins: [() => scrollableTables()] }),
@@ -14,15 +14,4 @@ export default defineConfig({
   output: "static",
   site: "https://edge.santi020k.com",
   trailingSlash: "always",
-  vite: {
-    build: {
-      rolldownOptions: {
-        output: {
-          codeSplitting: {
-            groups: [{ name: "lumen-phone-flags", test: /phone-flags\.generated\.js$/u }],
-          },
-        },
-      },
-    },
-  },
 });

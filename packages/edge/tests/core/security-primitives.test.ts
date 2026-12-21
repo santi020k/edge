@@ -176,8 +176,24 @@ describe("safeFetch and parseRetryAfterMs", () => {
     assert.equal(parseRetryAfterMs("0", now), 0);
     assert.equal(parseRetryAfterMs("Mon, 01 Jun 2026 12:00:45 GMT", now), 45_000);
     assert.equal(parseRetryAfterMs("Mon, 01 Jun 2026 11:00:00 GMT", now), 0);
+    assert.equal(parseRetryAfterMs("Monday, 01-Jun-26 12:00:45 GMT", now), 45_000);
+    assert.equal(parseRetryAfterMs("Mon Jun  1 12:00:45 2026", now), 45_000);
     assert.equal(parseRetryAfterMs("invalid", now), undefined);
+    for (const malformed of ["-1", "1.5", "2026-06-02", "+45", "09/13/2030"]) {
+      assert.equal(parseRetryAfterMs(malformed, now), undefined);
+    }
     assert.equal(parseRetryAfterMs(null, now), undefined);
+  });
+
+  it("uploads a stream exactly once through a standards-based Node fetcher", async () => {
+    const fetcher = createFetchMock(() => new Response(null, { status: 204 }));
+    const body = new Blob(["one ", "two"]).stream();
+    const response = await safeFetch("https://example.test/upload", { body, fetcher: fetcher.fetch, method: "PUT" });
+    assert.equal(response.status, 204);
+    assert.deepEqual(
+      fetcher.calls.map((call) => call.body),
+      ["one two"],
+    );
   });
 
   it("blocks non-HTTPS, credentials, disallowed hosts, and 3xx redirects by default", async () => {
@@ -214,6 +230,107 @@ describe("safeFetch and parseRetryAfterMs", () => {
       502,
     );
     assert.deepEqual(redirects, ["manual"]);
+  });
+
+  it("skips cancelled requests and preserves the caller's reason during retry delays", async () => {
+    const controller = new AbortController();
+    const reason = new Error("client disconnected");
+    let calls = 0;
+    const options = {
+      fetcher: () => {
+        calls += 1;
+        return Promise.resolve(new Response(null, { status: 503 }));
+      },
+      retries: 2,
+      signal: controller.signal,
+      sleep: () => {
+        controller.abort(reason);
+        return Promise.resolve();
+      },
+    };
+    await assert.rejects(safeFetch("https://example.test", options), (error) => error === reason);
+    await assert.rejects(safeFetch("https://example.test", options), (error) => error === reason);
+    assert.equal(calls, 1);
+  });
+
+  it("aborts during a custom network retry delay even if the clock never settles", async () => {
+    const controller = new AbortController();
+    let attempts = 0;
+    const pending = safeFetch("https://example.test", {
+      fetcher: () => {
+        attempts += 1;
+        return Promise.reject(new Error("offline"));
+      },
+      retries: 1,
+      signal: controller.signal,
+      sleep: () => {
+        controller.abort();
+        return new Promise<void>(() => undefined);
+      },
+    });
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.equal(attempts, 1);
+  });
+
+  it("bounds the whole retry loop, including the delay, and validates the budget", async () => {
+    let calls = 0;
+    const fetcher = () => {
+      calls += 1;
+      return Promise.resolve(new Response("busy", { status: 429, headers: { "Retry-After": "3" } }));
+    };
+    await assert.rejects(safeFetch("https://example.test", { fetcher, totalTimeoutMs: 0 }), RangeError);
+    await assert.rejects(safeFetch("https://example.test", { fetcher, timeoutMs: 2_147_483_648 }), RangeError);
+    await rejectsWith(
+      safeFetch("https://example.test", { fetcher, retries: 2, totalTimeoutMs: 20 }),
+      "upstream_timeout",
+      504,
+    );
+    assert.equal(calls, 1);
+  });
+
+  it("discards a late response from a transport that ignored its signal", async () => {
+    const controller = new AbortController();
+    let discarded = false;
+    let finish: ((response: Response) => void) | undefined;
+    const pending = safeFetch("https://example.test", {
+      fetcher: () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+      signal: controller.signal,
+    });
+    controller.abort();
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.ok(finish);
+    finish(
+      new Response(
+        new ReadableStream({
+          cancel() {
+            discarded = true;
+          },
+        }),
+      ),
+    );
+    await Promise.resolve();
+    assert.equal(discarded, true);
+  });
+
+  it("retries even when cleanup of the previous response cannot finish", async () => {
+    let calls = 0;
+    const response = await safeFetch("https://example.test", {
+      fetcher: () => {
+        calls += 1;
+        return Promise.resolve(
+          calls === 1
+            ? new Response(new ReadableStream({ cancel: () => new Promise<void>(() => undefined) }), { status: 503 })
+            : new Response("ok"),
+        );
+      },
+      retries: 1,
+      sleep: () => Promise.resolve(),
+    });
+    assert.equal(await response.text(), "ok");
+    assert.equal(calls, 2);
   });
 
   it("retries configured statuses respecting Retry-After and maps timeouts to 504", async () => {

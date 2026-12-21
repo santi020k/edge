@@ -118,15 +118,14 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
     <p class="eyebrow">Install</p>
     <h2 id="install-heading" class="section-heading">Add Edge to a Hono Worker</h2>
     <p class="section-intro">
-      Edge is available from source while the first npm release is pending.
-      Run both steps from your Worker project. The <a href="/quickstart/#install">quickstart</a> covers prerequisites and setup.
+      Install Edge in your Worker project. Add the test kit only for Node.js tests. The <a href="/quickstart/#install">quickstart</a> covers prerequisites and setup.
     </p>
     <div style="display: grid; gap: 1.25rem;" data-lumen-preset="default" data-lumen-scheme="dark">
       <CodeTabs
         ariaLabel="Package installation commands"
         codeLabel="Install command"
         items={installItems}
-        storageKey="edge-local-install"
+        storageKey="edge-install-method"
         theme="lumen"
         wrap
       />

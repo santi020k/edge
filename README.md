@@ -39,18 +39,16 @@ D1 database, reviewed SQL migrations, R2 buckets, secrets, webhook signing keys,
 
 ## Packages
 
-Install one package and import each area from its subpath. Workers bundle only the subpaths they import.
-
-The first npm release is pending. In the Edge checkout, build local packages with Node.js 22.23.4 or newer
-and pnpm 12.30.1.
+Install [`@santi020k/edge`](https://www.npmjs.com/package/@santi020k/edge) in your Worker project.
+Import only the subpaths you use. Add [`@santi020k/edge-testing`](https://www.npmjs.com/package/@santi020k/edge-testing)
+as a development dependency if you want Node.js fixtures for D1, R2, KV or HTTP requests.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm run pack:local
+npm install @santi020k/edge hono@4
+npm install -D @santi020k/edge-testing
 ```
 
-The tarballs land in `dist/<version>/`. Follow the [local install guide](https://edge.santi020k.com/quickstart/#install)
-to copy them into your Worker project and install them with npm.
+The [quickstart](https://edge.santi020k.com/quickstart/#install) shows the optional Zod schema and local build steps.
 
 | Import                                                       | Responsibility                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

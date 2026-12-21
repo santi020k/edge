@@ -6,7 +6,7 @@ Web-standard runtime primitives for Hono applications on Cloudflare Workers (als
 - **Error envelopes:** `EdgeError`, `createErrorHandler`, and `createNotFoundHandler`.
 - **Environment preflight:** `validateEnv` and `formatPreflightReport` (Zod 4 or a compatible `EnvSchema`), `parseEnvFile`, and the `edge-preflight` CLI for CI and deploy scripts.
 - **Middleware:** `securityHeaders`, `strictCors`, `blockCrossOriginWrites` (CSRF), `requestIdMiddleware`.
-- **Request bodies:** `readJsonBody` reads a size-capped JSON body and validates it with any [Standard Schema](https://standardschema.dev) (Zod 4, Valibot, ArkType), with the same 400/413/415 errors in every app. `readBodyBytes` reads raw bytes for webhook signatures.
+- **Request bodies:** `readJsonBody` reads a size-capped JSON body and validates it with any [Standard Schema](https://standardschema.dev) (Zod 4, Valibot, ArkType), with the same 400/408/413/415 errors in every app. `readBodyBytes` reads raw bytes for webhook signatures.
 - **Signed tokens:** `createSignedToken` and `verifySignedToken` for short-lived, purpose-bound tokens such as OAuth `state`, invitation links, or WebSocket room access.
 - **Secret vault:** `createSecretVault` encrypts stored OAuth tokens and provider credentials at rest with AES-256-GCM, HKDF-SHA-256 key derivation, associated authenticated data (`aad`), and zero-downtime key rotation (`previousSecrets` + `reseal`).
 - **Password hashing:** `hashPassword` and `verifyPassword` for Workers-compatible PBKDF2-SHA256 (`100_000` iterations, canonical base64url, constant-time verify).
@@ -20,7 +20,7 @@ Web-standard runtime primitives for Hono applications on Cloudflare Workers (als
 
 ## Install
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge` with Hono 4.
+Run `npm install @santi020k/edge hono@4` in your Worker project.
 Install `zod@4` for the Zod examples below.
 
 ## Usage
@@ -82,7 +82,7 @@ app.get(
 const NewThing = z.object({ name: z.string().trim().min(1).max(120) });
 
 app.post("/things", async (context) => {
-  const { name } = await readJsonBody(context.req.raw, { maxBytes: 16_384, schema: NewThing });
+  const { name } = await readJsonBody(context.req.raw, { maxBytes: 16_384, schema: NewThing, timeoutMs: 5_000 });
   if (name.toLowerCase() === "admin") {
     throw new EdgeError("That name is reserved", { code: "name_reserved", details: { field: "name" }, status: 409 });
   }
@@ -120,9 +120,14 @@ pnpm exec edge-preflight --schema src/env.ts --env-file .dev.vars --ignore-proce
 
 ```text
 [preflight] api: 2 invalid or missing environment variable(s)
-  - RESEND_API_KEY: Invalid input: expected string, received undefined
-  - SESSION_SECRET: Too small: expected string to have >=32 characters
+  - RESEND_API_KEY: Missing value
+  - SESSION_SECRET: Value below the minimum
 ```
+
+Use the exit status, `ok` and `issues[].key` for automation. The CLI and `validateEnv` report
+fixed reasons such as `Missing value` or `Invalid format`. Custom validation messages can contain
+credentials from other fields, so they stay out of reports. Keep schema paths and service names
+static and free of private values.
 
 It exits `0` when valid, `1` when invalid, and `2` on a usage or loading error, and `--json` prints `{ ok, service, issues }`. A `.ts` schema module loads through Node's built-in type stripping (Node 22.18+), so it must use erasable syntax only; otherwise point `--schema` at built JavaScript. Env files are read in order, and `process.env` overrides them unless you pass `--ignore-process-env`. Unknown keys are ignored as long as the schema is not `.strict()`. Inside a Worker, call `validateEnv(envSchema, env)` and `formatPreflightReport("api", result)` directly.
 
@@ -182,8 +187,29 @@ const response = await safeFetch("https://graph.facebook.com/v25.0/me", {
   headers: { Authorization: `Bearer ${token}` },
   retries: 2,
   timeoutMs: 10_000,
+  totalTimeoutMs: 15_000,
 });
 ```
+
+A `ReadableStream` upload is single use. Send it with zero retries. The same call works in
+Workers and in Node. The retry parser accepts integer seconds and HTTP dates. A malformed
+`Retry-After` header leaves the configured backoff in effect.
+
+`timeoutMs` applies to each attempt. The optional `totalTimeoutMs` covers all attempts and waits
+through receipt of the final response headers. Expiry rejects the call with `upstream_timeout` (504).
+After headers arrive, the caller owns the response body and must handle stream errors.
+Pass the incoming request's `signal` to cancel outstanding work, including a pending retry.
+Cancellation preserves the original reason. Use whole milliseconds from 1 to 2,147,483,647.
+
+Read an incoming body once. `readBodyBytes` and `readJsonBody` report `invalid_body` (400) for
+an already consumed or locked stream. An oversized body still fails with `body_too_large` (413)
+even if another reader holds a clone.
+
+Both readers honor `request.signal`. Cancellation before reading leaves the stream untouched.
+Cancellation during a read stops the reader and rejects with the caller's reason.
+Set `timeoutMs` to a whole number between 1 and 2,147,483,647 to limit the entire upload read.
+The timer starts once and expires with `body_timeout` (408) even when chunks keep arriving.
+It excludes JSON parsing and schema validation. Omitting it leaves the read without a timer.
 
 ### Idempotent writes
 
@@ -243,7 +269,7 @@ apply again.
 - **`createLogger`** redacts values whose **key** matches `secret`, `token`, `password`, `passwd`, `authorization`, `cookie`, `credential`, `session`, `jwt`, `api_key`, `access_key`, `private_key`, or `signature` (case-insensitive), plus any `redactKeys`. It walks nested objects and arrays up to depth 4. It does **not** inspect string values, so a token embedded in a free-form message is logged as-is. `Error` instances serialize as `{}`; log the fields you need explicitly.
 - **`strictCors`** allows exact origins only (case-insensitive) and reflects the caller origin instead of emitting `*`. Configuring `"*"` together with `credentials: true` throws at startup. `Vary: Origin` is appended to every response. It answers every `OPTIONS` request itself: `204` for allowed origins, `403` otherwise.
 - **`blockCrossOriginWrites`** lets `GET`, `HEAD`, and `OPTIONS` through. Every other method needs an `Origin` that is the API's own or in `allowedOrigins` (exact, case-insensitive), or it fails with `403 cross_origin_request`. A write without `Origin` fails with `403 origin_required` unless `allowMissingOrigin` is on, and fails with `cross_origin_request` whenever `Sec-Fetch-Site` says it came from another site. A write with a body, or with a `Content-Type`, must declare `application/json` (or one of `contentTypes`), or it fails with `415 unsupported_media_type`. `"*"` and `"null"` origins throw at startup. Register `createErrorHandler` so these become JSON envelopes.
-- **`readJsonBody`** requires a JSON `Content-Type` (`415 unsupported_media_type`), refuses bodies over `maxBytes` (default 64 KiB) from `Content-Length` or while streaming (`413 body_too_large`, with `details.maxBytes`), and fails with `400 empty_body`, `invalid_body`, `invalid_json` (including invalid UTF-8), or `invalid_request`. Schema failures list up to 20 `{ path, message }` pairs in `details.issues`, such as `{ path: "items.0.name" }`. It consumes the request stream, so do not also call `context.req.json()`. **`readBodyBytes`** applies the same limit and returns the raw bytes, which webhook signatures need.
+- **`readJsonBody`** requires a JSON `Content-Type` (`415 unsupported_media_type`), refuses bodies over `maxBytes` (default 64 KiB) from `Content-Length` or while streaming (`413 body_too_large`, with `details.maxBytes`), and fails with `400 empty_body`, `invalid_body`, `invalid_json` (including invalid UTF-8), or `invalid_request`. Schema failures list up to 20 `{ path, message }` pairs in `details.issues`, such as `{ path: "items.0.name" }`. It consumes the request stream, so do not also call `context.req.json()`. **`readBodyBytes`** applies the same limit and returns the raw bytes, which webhook signatures need. Set `requireBody: true` to reject requests that have no body stream with `400 missing_body`. An empty stream still returns zero bytes and the JSON reader reports `400 empty_body`.
 - **`createSignedToken` / `verifySignedToken`** sign `<payload>.<signature>` (both base64url) with HMAC-SHA256 over `purpose:payload`, and add an `exp` claim in Unix seconds, which callers may not set. Claims are signed, not encrypted. Verification compares signatures in constant time, never throws for a bad token, and resolves `{ valid: false, reason }` with `malformed`, `invalid` (wrong secret or purpose, or edited claims), or `expired` (at `exp` exactly). Tokens over 8 KiB are `malformed`. Purposes are 1-64 characters from letters, digits, and `. _ : -`.
 - **`createSecretVault`** requires secrets of at least 32 UTF-8 (or raw) bytes and derives AES-256-GCM keys via HKDF-SHA-256 (`santi020k/edge-vault/v1`). Each `seal` generates a fresh 96-bit random IV and outputs `v1.<iv>.<ciphertext>`. Passing `aad` binds the ciphertext to a tenant or row so moved values fail decryption (`500 vault_decrypt_failed`, unexposed). `previousSecrets` are tried in order on `unseal` and `reseal`.
 - **`hashPassword` / `verifyPassword`** use `pbkdf2-sha256$<iterations>$<16-byte-salt>$<32-byte-digest>` with canonical unpadded base64url and default `100_000` iterations (`PASSWORD_HASH_ITERATIONS`, Cloudflare Workers' Web Crypto ceiling). `verifyPassword` rejects malformed hashes, non-canonical base64url, passwords over 1024 UTF-8 bytes, and iteration counts outside `[minIterations, maxIterations]` by returning `false`.

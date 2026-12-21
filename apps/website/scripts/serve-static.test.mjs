@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { createStaticServer } from "./serve-static.mjs";
+import { createStaticPreviewServer } from "@santi020k/site/verify";
 
 describe("edge website static server", () => {
   it("serves index and 404 fallback cleanly", async () => {
@@ -11,7 +11,7 @@ describe("edge website static server", () => {
     await writeFile(path.join(dir, "index.html"), "<h1>Edge</h1>");
     await writeFile(path.join(dir, "404.html"), "<h1>Not Found</h1>");
 
-    const server = createStaticServer(dir);
+    const server = createStaticPreviewServer(dir);
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     const port = typeof address === "object" && address ? address.port : 0;

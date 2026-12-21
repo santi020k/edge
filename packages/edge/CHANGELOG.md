@@ -3,6 +3,32 @@
 Until 0.5.0 each area shipped as its own package (`@santi020k/edge-core`, `@santi020k/edge-guard`, and so on). Their
 history is kept below under each version, grouped by the subpath that now holds the code.
 
+## 1.0.0
+
+### Major Changes
+
+- Stabilize the eight Edge runtime imports and the separate Node testing package. In `@santi020k/edge/core`, stream uploads once in Node and Workers and ignore malformed retry delays. Use preflight exit statuses and issue keys for automation. Reports use fixed reasons to keep custom schema messages private. Update Edge Testing alongside Edge. ([#14](https://github.com/santi020k/edge/pull/14))
+
+## 0.9.0
+
+### Minor Changes
+
+- Set `timeoutMs` on `readBodyBytes` or `readJsonBody` to stop a stalled upload with `408 body_timeout`. Both readers now honor request cancellation and preserve bytes when a producer reuses its buffer. Edge Testing's `createFetchMock` honors cancellation during upload and while waiting for a response. ([#12](https://github.com/santi020k/edge/pull/12))
+
+## 0.8.0
+
+### Minor Changes
+
+- Set `totalTimeoutMs` on `safeFetch` to limit attempts and retry delays together. Caller cancellation stops pending retries. Body readers reject a consumed or locked stream with `invalid_body` and return size errors without waiting for a cloned stream. ([#10](https://github.com/santi020k/edge/pull/10))
+
+  SQLite tests now roll back each failed migration and its tracking row together. Use the existing migration list to retry from the failed file.
+
+## 0.7.0
+
+### Minor Changes
+
+- Set `requireBody` on Edge body readers to distinguish missing uploads from empty streams. Use `readD1Migrations` with file URLs and `applyMiniflareMigrations` from `@santi020k/edge-testing` to run multiline SQL files and their tracking rows atomically in local D1 tests. ([#8](https://github.com/santi020k/edge/pull/8))
+
 ## 0.6.0
 
 ### Minor Changes

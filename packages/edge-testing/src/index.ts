@@ -26,7 +26,13 @@ export {
   type KvPutOptionsLike,
   type MockKvNamespace,
 } from "./kv.js";
-export { applyD1Migrations, type D1Migration, readD1Migrations } from "./migrations.js";
+export {
+  applyD1Migrations,
+  applyMiniflareMigrations,
+  type D1Migration,
+  type MiniflareMigrationDatabase,
+  readD1Migrations,
+} from "./migrations.js";
 export {
   createEs256TestSigner,
   createRs256TestSigner,

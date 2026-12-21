@@ -26,7 +26,8 @@
   "dependencies": {
     "@astrojs/markdown-satteri": "catalog:",
     "@astrojs/sitemap": "catalog:",
-    "@santi020k/lumen-astro": "catalog:"
+    "@santi020k/lumen-astro": "catalog:",
+    "@santi020k/site": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "catalog:",

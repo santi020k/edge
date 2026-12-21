@@ -176,6 +176,87 @@ describe("@santi020k/edge/core request bodies", () => {
     assert.equal(invalid.expose, true);
   });
 
+  it("preserves bytes when a producer reuses a single buffer between reads", async () => {
+    const buffer = new Uint8Array(1);
+    let index = 0;
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (index === 3000) {
+            controller.close();
+            return;
+          }
+          controller.enqueue(new Uint8Array(0));
+          buffer[0] = index++ % 256;
+          controller.enqueue(buffer);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const bytes = await readBodyBytes(jsonRequest(stream), { maxBytes: 3100 });
+    assert.equal(bytes.buffer.byteLength, 3000);
+    assert.deepEqual(
+      bytes,
+      Uint8Array.from({ length: 3000 }, (_, i) => i % 256),
+    );
+  });
+
+  it("aborts a pending body without retaining the reader or waiting for upstream cleanup", {
+    timeout: 2000,
+  }, async () => {
+    const controller = new AbortController();
+    const reason = new Error("client disconnected");
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      cancel() {
+        cancelled = true;
+        return new Promise<void>(() => {
+          /* A second reader has not finished. */
+        });
+      },
+    });
+    const request = new Request("https://example.com", {
+      method: "POST",
+      body: stream,
+      duplex: "half",
+      signal: controller.signal,
+    } as RequestInit);
+    const pending = readBodyBytes(request, { timeoutMs: 1000 });
+    controller.abort(reason);
+    await assert.rejects(pending, (e) => e === reason);
+    assert.equal(cancelled, true);
+    assert.equal(stream.locked, false);
+  });
+
+  it("does not claim a body after caller cancellation or an invalid deadline", async () => {
+    const controller = new AbortController();
+    const request = new Request("https://example.com", { method: "POST", body: "test", signal: controller.signal });
+    for (const timeoutMs of [0, -1, 0.1, Number.NaN, Number.POSITIVE_INFINITY, 2_147_483_648]) {
+      await assert.rejects(readBodyBytes(request, { timeoutMs }), RangeError);
+    }
+    controller.abort();
+    await assert.rejects(readBodyBytes(request), { name: "AbortError" });
+    assert.equal(request.bodyUsed, false);
+    assert.equal(request.body?.locked, false);
+  });
+
+  it("rejects a partially delivered JSON body with 408 even when cleanup fails", { timeout: 2000 }, async () => {
+    let cancelled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"ok":true}'));
+      },
+      cancel() {
+        cancelled += 1;
+        throw new Error("cleanup failed");
+      },
+    });
+    await rejectsWith(readJsonBody(jsonRequest(stream), { timeoutMs: 20 }), "body_timeout", 408);
+    assert.equal(cancelled, 1);
+    assert.equal(stream.locked, false);
+    assert.deepEqual(await readJsonBody(jsonRequest("{}"), { timeoutMs: 1000 }), {});
+  });
+
   it("stops at maxBytes, from Content-Length or while streaming", async () => {
     const declared = await rejectsWith(
       readJsonBody(jsonRequest("{}", { "Content-Length": "2048" }), { maxBytes: 1024 }),
@@ -191,6 +272,40 @@ describe("@santi020k/edge/core request bodies", () => {
     const bytes = await readBodyBytes(jsonRequest(streamOf("ab", "cd")), { maxBytes: 4 });
     assert.equal(new TextDecoder().decode(bytes), "abcd");
     await assert.rejects(readBodyBytes(jsonRequest("{}"), { maxBytes: 0 }), RangeError);
+  });
+
+  it("rejects previously consumed or locked bodies without taking the reader", async () => {
+    const request = jsonRequest("{}");
+    const reader = request.body?.getReader();
+    assert.ok(reader);
+    await rejectsWith(readBodyBytes(request), "invalid_body", 400);
+    assert.equal(request.body?.locked, true);
+    reader.releaseLock();
+    assert.equal(await request.text(), "{}");
+    await rejectsWith(readJsonBody(request), "invalid_body", 400);
+  });
+
+  it("returns 413 without waiting for the other branch of a cloned request", async () => {
+    const request = jsonRequest(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2]));
+          controller.close();
+        },
+      }),
+    );
+    const copy = request.clone();
+    await rejectsWith(readBodyBytes(request, { maxBytes: 1 }), "body_too_large", 413);
+    assert.equal(request.body?.locked, false);
+    assert.deepEqual(new Uint8Array(await copy.arrayBuffer()), new Uint8Array([1, 2]));
+  });
+
+  it("can distinguish a missing upload from an empty stream", async () => {
+    const missing = new Request("https://api.example.com/", { method: "POST" });
+    await rejectsWith(readBodyBytes(missing, { requireBody: true }), "missing_body", 400);
+    const empty = await readBodyBytes(jsonRequest(""), { requireBody: true });
+    assert.equal(empty.byteLength, 0);
+    await rejectsWith(readJsonBody(jsonRequest(""), { requireBody: true }), "empty_body", 400);
   });
 
   it("reads a request without a body as empty bytes", async () => {

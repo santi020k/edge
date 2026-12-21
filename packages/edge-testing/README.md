@@ -1,10 +1,16 @@
 # `@santi020k/edge-testing`
 
-Zero-dependency Node.js 22.23.4+ test fixtures for Cloudflare Workers and Hono code. Unlike `@santi020k/edge`, its runtime code imports Node built-ins (`node:sqlite`, `node:fs`); use it in tests, never in Worker code.
+Node.js 22.23.4+ test fixtures for Cloudflare Workers and Hono code. Install the fixtures on their
+own or as a development dependency alongside `@santi020k/edge`. They use `node:sqlite` and
+`node:fs` and have no runtime package dependencies. A standalone test project can omit Hono,
+Zod and the Edge runtime. Keep imports in Node tests so the Worker stays portable.
+
+Edge and Edge Testing share a release version. When a project uses both, update both together.
+The separate install lets a production deployment omit all test code.
 
 - `createMockD1Database()`: Real in-memory SQLite database (`node:sqlite`) behind a D1-shaped API: `prepare`, `bind`, `first`, `all`, `run`, `batch` (wrapped in a transaction), and `exec`. Call `close()` when done.
 - `createMockR2Bucket()`: In-memory bucket with `put`, `get`, `head`, `delete`, `list` (prefix, limit, cursor; binary key order), HTTP/custom metadata, SHA-256-derived ETags, and `setUploadedAt` for age-based tests.
-- `createFetchMock(handler)`: A `fetch` replacement that records every request (`method`, `url`, lowercase `headers`, text `body`, and raw `bodyBytes`) in `calls` and answers with your single handler function.
+- `createFetchMock(handler)`: A `fetch` replacement that records each dispatched request (`method`, `url`, lowercase `headers`, text `body`, and raw `bodyBytes`) in `calls` and answers with your single handler function.
 - `createTestClock()`: Deterministic clock (`now`, `date`, `advance`, `set`) for rate-limit windows, replay checks, and token expiry.
 - `readD1Migrations(dir)` and `applyD1Migrations(db, migrations)`: Apply a Wrangler `migrations/` directory (or inline SQL) to the mock D1 the way `wrangler d1 migrations apply` does, in name order and once each, recording names in `d1_migrations`.
 - `createMockKvNamespace({ now })`: In-memory KV with `get`, `put` (`expirationTtl`, `expiration`, `metadata`), `delete`, and paginated `list`, enforcing KV's key-size and 60-second minimum expiry rules against your clock. `dump()` returns the live entries.
@@ -16,7 +22,7 @@ Zero-dependency Node.js 22.23.4+ test fixtures for Cloudflare Workers and Hono c
 
 ## Install
 
-[Build the local packages](https://edge.santi020k.com/quickstart/#install) and install `@santi020k/edge-testing` as a development dependency.
+Run `npm install -D @santi020k/edge-testing` for Node.js tests. Keep this import out of your Worker.
 
 ## Usage
 
@@ -56,6 +62,38 @@ const app = createApp({ fetcher: turnstile.fetch });
 const response = await app.request("/contact", { method: "POST" }, { DB: db, TURNSTILE_SECRET: "test" });
 assert.equal(response.status, 201);
 assert.equal(turnstile.calls.length, 1);
+```
+
+`createFetchMock` rejects with the caller's abort reason. If the signal is already aborted or
+the upload is interrupted, the handler never runs and `calls` stays unchanged. Once the handler
+starts, cancellation keeps its call record and discards any late response. The handler may still
+finish, so account for its side effects in your test.
+
+## Recovery after a failed migration
+
+With `createMockD1Database()`, `applyD1Migrations` wraps each file and its tracking row in a
+SQLite savepoint. A failed file leaves earlier files intact. Fix the failed SQL and run the same
+list again. Keep transaction control outside the SQL files. Custom database adapters passed to
+`applyD1Migrations` continue to manage their own transactions.
+
+## Local Miniflare databases
+
+When a test uses Miniflare, run each complete SQL file with `applyMiniflareMigrations`. It batches the file
+and its tracking row together. This preserves multiline statements and quoted semicolons, rolls back a failed
+file, and lets a later run skip successful files. The helper accepts the local D1 binding from your test
+runtime. Miniflare remains a development dependency of the test suite.
+
+```ts
+import { applyMiniflareMigrations, readD1Migrations } from "@santi020k/edge-testing";
+
+const db = await runtime.getD1Database("DB");
+const files = await readD1Migrations(new URL("../migrations/", import.meta.url));
+const applied = await applyMiniflareMigrations(db, files);
+assert.deepEqual(
+  applied,
+  files.map((file) => file.name),
+);
+assert.deepEqual(await applyMiniflareMigrations(db, files), []);
 ```
 
 ## Fidelity limits

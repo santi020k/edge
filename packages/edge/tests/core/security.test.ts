@@ -78,6 +78,23 @@ describe("environment preflight secrecy", () => {
     assert.match(report, /NESTED\.TOKEN/u);
   });
 
+  it("keeps root, cross-field and short values out of preflight diagnostics", () => {
+    const input = { PIN: "123", SIBLING: "synthetic-private-value" };
+    const schema = z.object({ PIN: z.string(), SIBLING: z.string() }).superRefine((data, context) => {
+      context.addIssue({ code: "custom", message: JSON.stringify(data), path: [] });
+      context.addIssue({ code: "custom", message: data.PIN + data.SIBLING, path: ["PIN"] });
+    });
+    const result = validateEnv(schema, input);
+    assert.equal(result.ok, false);
+    assert.deepEqual(
+      result.issues.map(({ key }) => key),
+      ["(root)", "PIN"],
+    );
+    for (const text of [JSON.stringify(result.issues), formatPreflightReport("demo", result)]) {
+      for (const value of Object.values(input)) assert.ok(!text.includes(value));
+    }
+  });
+
   it("reports missing variables by name", () => {
     const result = validateEnv(z.object({ RESEND_API_KEY: z.string() }), {});
     assert.equal(result.ok, false);

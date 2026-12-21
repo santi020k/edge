@@ -29,6 +29,10 @@ export type StandardSchemaResult<Output> =
 export interface ReadBodyOptions {
   /** Largest body to accept, in bytes. Defaults to 64 KiB. Larger bodies fail with 413 before they are buffered. */
   maxBytes?: number;
+  /** Reject a missing request stream with 400 missing_body. A present stream may still contain zero bytes. */
+  requireBody?: boolean;
+  /** Optional deadline for the entire body read, in milliseconds. Excludes parsing and validation. */
+  timeoutMs?: number;
 }
 
 export interface ReadJsonBodyOptions<T> extends ReadBodyOptions {
@@ -57,16 +61,43 @@ function tooLarge(maxBytes: number): EdgeError {
  */
 export async function readBodyBytes(request: Request, options?: ReadBodyOptions): Promise<Uint8Array> {
   const maxBytes = resolveMaxBytes(options);
+  const timeoutMs = options?.timeoutMs;
+  if (timeoutMs !== undefined && (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647)) {
+    throw new RangeError("timeoutMs must be a positive integer no larger than 2147483647");
+  }
+  const signal = request.signal;
+  signal?.throwIfAborted();
   const declared = request.headers.get("Content-Length");
   if (declared !== null && /^\d+$/u.test(declared) && Number(declared) > maxBytes) {
     throw tooLarge(maxBytes);
   }
+  if (request.bodyUsed || request.body?.locked) {
+    throw new EdgeError("Request body could not be read", { code: "invalid_body", status: 400 });
+  }
   const reader = request.body?.getReader();
   if (!reader) {
+    if (options?.requireBody) {
+      throw new EdgeError("Request body is missing", { code: "missing_body", status: 400 });
+    }
     return new Uint8Array(0);
   }
-  const chunks: Uint8Array[] = [];
+  let bytes = new Uint8Array(0);
   let length = 0;
+  let stopped: { reason: unknown } | undefined;
+  const stop = (reason: unknown) => {
+    if (stopped) return;
+    stopped = { reason };
+    // Cancelling closes pending reads immediately. A clone may keep the cleanup promise pending.
+    void reader.cancel().catch(() => undefined);
+  };
+  const abort = () => stop(signal.reason);
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer =
+    timeoutMs === undefined
+      ? undefined
+      : setTimeout(() => {
+          stop(new EdgeError("Request body timed out", { code: "body_timeout", status: 408 }));
+        }, timeoutMs);
   try {
     for (;;) {
       let chunk: ReadableStreamReadResult<Uint8Array>;
@@ -74,34 +105,40 @@ export async function readBodyBytes(request: Request, options?: ReadBodyOptions)
         // biome-ignore lint/performance/noAwaitInLoops: a stream yields each chunk only after the previous read.
         chunk = await reader.read();
       } catch (error) {
+        if (stopped) throw stopped.reason;
         throw new EdgeError("Request body could not be read", { cause: error, code: "invalid_body", status: 400 });
       }
+      if (stopped) throw stopped.reason;
       if (chunk.done) {
         break;
       }
       const value: unknown = chunk.value;
       if (!(value instanceof Uint8Array)) {
-        await reader.cancel().catch(() => undefined);
+        void reader.cancel().catch(() => undefined);
         throw new EdgeError("Request body could not be read", { code: "invalid_body", status: 400 });
       }
-      length += value.byteLength;
-      if (length > maxBytes) {
-        // A failed cancel must not replace the 413 that the client needs to see.
-        await reader.cancel().catch(() => undefined);
+      const nextLength = length + value.byteLength;
+      if (nextLength > maxBytes) {
+        // A tee can keep cancellation pending until the other branch finishes.
+        void reader.cancel().catch(() => undefined);
         throw tooLarge(maxBytes);
       }
-      chunks.push(value);
+      // Copy before the next pull can reuse a buffer. Retain no per-chunk references.
+      if (nextLength > bytes.byteLength) {
+        const capacity = Math.min(maxBytes, Math.max(nextLength, bytes.byteLength * 2, 1024));
+        const grown = new Uint8Array(capacity);
+        grown.set(bytes);
+        bytes = grown;
+      }
+      bytes.set(value, length);
+      length = nextLength;
     }
   } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
     reader.releaseLock();
   }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
+  return length === bytes.byteLength ? bytes : bytes.slice(0, length);
 }
 
 function mediaTypeOf(request: Request): string | undefined {
@@ -119,7 +156,7 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
 
 /**
  * Reads, parses, and optionally validates a JSON request body, with the same errors in every app:
- * 415 `unsupported_media_type`, 413 `body_too_large`, and 400 `empty_body`, `invalid_body`, `invalid_json`, or
+ * 415 `unsupported_media_type`, 413 `body_too_large`, 408 `body_timeout`, and 400 `empty_body`, `invalid_body`, `invalid_json`, or
  * `invalid_request`. A schema failure lists up to 20 issues as `{ path, message }` in `details.issues`.
  *
  * With Hono, pass `c.req.raw`.

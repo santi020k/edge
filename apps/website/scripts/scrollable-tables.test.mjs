@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createSatteriMarkdownProcessor } from "@astrojs/markdown-satteri";
-import { scrollableTables } from "../src/lib/scrollable-tables.mjs";
+import { scrollableTables } from "@santi020k/site/astro";
 
 test("table landmarks stay unique across repeated headings and start over in each guide", async () => {
   const processor = await createSatteriMarkdownProcessor({ hastPlugins: [() => scrollableTables()] });

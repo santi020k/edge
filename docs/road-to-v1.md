@@ -1,52 +1,42 @@
-# Edge release plan
+# Edge 1.0 release review
 
-These proposed milestones apply to `@santi020k/edge` and `@santi020k/edge-testing` together.
-Record the commit, package versions and test results in each release pull request.
+The compatibility baseline is [Edge and Edge Testing 0.9.0](https://github.com/santi020k/edge/releases/tag/v0.9.0).
+The [release workflow](../CONTRIBUTING.md#releasing) versions them together.
 
-## 0.5.0 · First npm publication
+## Public surface
 
-[PR #3](https://github.com/santi020k/edge/pull/3) merged as `44e2444`. At planning time npm had
-neither package and Quality reported the tag as absent. Pending changes for 0.6.0 do not change
-the version that `quality release publish --dry-run` reads from the package manifests.
+| Area         | Keep compatible through 1.x                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Worker       | The eight `@santi020k/edge` imports for core, guard, email, R2, Apple, billing, push and AI, their public types and the Hono 4 and 5 peers |
+| Requests     | Error codes, HTTP statuses, envelope fields, caller cancellation, opt-in upload deadlines and the default policy against automatic retries |
+| Persistence  | Existing migration names and stored records, duplicate webhook detection, signed object scope and expiry                                   |
+| Preflight    | The `edge-preflight` command, flags, exit statuses and JSON fields                                                                         |
+| Node testing | `@santi020k/edge-testing` as an independent development dependency, with no Worker or Hono dependency                                      |
 
-- Start from a clean checkout of the approved merge. Run `quality release check`, `pnpm check` and
-  `quality release publish --dry-run`. Confirm both versions and the proposed tag match that commit.
-- If the checks fail or a fix is required, hold publication and prepare a new version through Quality.
-  Never ship later changes under 0.5.0. If 0.5.0 is skipped, the first approved version needs the same setup.
-- Follow [Releasing](../CONTRIBUTING.md#releasing) for the first owner publication and trusted publishing.
-  After a partial run, verify the versions on npm, finish only missing packages from the same commit,
-  then rerun its Release workflow. Check that both installs work and the tag points to that commit.
-  Never move a tag.
+Use documented entry points. Error prose, internal modules and mock implementation details may
+change. Removals, new required arguments and incompatible behavior require a major release.
+Keep D1 migrations additive and review them in the application that owns the database.
 
-## 0.6.0 · Consumer installs and preflight
+## Upgrade and recovery
 
-From a checkout with dependencies installed, run `pnpm run check:consumer`. This builds and packs
-both packages. It installs the tarballs in a temporary project using the workspace's locked Hono
-and Zod versions. npm needs registry access for uncached peers. The check removes the project afterward.
+Keep all existing import paths. Update both packages together where both are used. The fixtures
+use Node's local SQLite and file APIs. The Worker runs with no Node compatibility flag.
+Use the preflight status and issue keys in automation. Reports use fixed reasons so schema
+messages cannot echo inputs. A streamed upload is single use. Choose a replayable body if a
+request needs retries and ensure the receiving service can handle duplicates.
 
-- With only Edge and Hono installed, compile all eight public subpaths under strict TypeScript settings.
-  Run a request through a synchronous `EnvSchema` parser in a local Worker without Node compatibility.
-  Make sure the installed `edge-preflight` command fails on a throwing parser without printing its input.
-- Add Zod 4 and the testing tarball as a development dependency. Check that `validateEnv` infers the
-  transformed output type, then use Edge's D1 cache and protected R2 response with the Node fixtures.
+## Release checks
 
-### Before switching the guides to npm
-
-Run `pnpm run pack:local` to create the same files that the isolated install uses. Copy the versioned
-tarballs into a fresh project using both quickstart tabs and run `npm ci` with its new lockfile.
-After every package is available at the same version, repeat the install from the registry. Only then
-add npm links and registry commands to the guides, metadata and browser checks. Keep the local path
-for testing changes before publication.
-
-## 0.7.0 · Worker pilots
-
-Pilot the packages in two applications with separate test resources. In one, apply reviewed D1
-migrations twice and replay a billing event. Expect one entitlement change. In the other, test upload,
-authorized download and orphan cleanup in R2. Confirm the previous Worker version still runs against
-the updated schema. Use the pilot findings to select the next minor changes.
-
-## 1.0.0 · Compatibility
-
-Repeat the isolated install and both pilot upgrades from 0.7.0. Compare public types, error responses,
-CLI exit codes and stored data with the previous release. Document any migration and prove recovery
-before approving v1. Check that Worker bundles exclude the CLI, Node built-ins and test fixtures.
+1. Run `pnpm check` with Chromium installed. It includes runtime, fixture, Miniflare, website,
+   accessibility and package checks.
+2. Run `pnpm run check:consumer`. This installs the testing package alone, then exercises all
+   eight Worker modules on Hono 4 and 5 without Zod or Node compatibility. It checks the CLI's
+   three exit statuses, Node fixtures with Zod, public ESM exports and TypeScript declarations.
+   Each version must read the other's synthetic D1 records and signed downloads, reject
+   duplicate events and enforce expiry.
+3. Review the release PR and both changelogs. After publication, verify both archives, npm
+   provenance, the shared tag and the live documentation revision. Recheck both packages from
+   the registry with `node scripts/check-consumer.mjs --registry` from that tag.
+4. For an application rollback, restore the previous manifests and lockfile together. Keep the
+   database, migration history and object keys intact. If only one archive reaches npm, allow
+   registry propagation and rerun the release workflow at the same revision. Keep the tag.

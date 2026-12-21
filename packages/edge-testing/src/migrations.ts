@@ -1,7 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import type { D1DatabaseLike } from "./d1.js";
+import { applyMockMigration, type D1DatabaseLike } from "./d1.js";
 
 export interface D1Migration {
   /** File name as Wrangler records it, such as `0001_init.sql`. */
@@ -19,9 +20,10 @@ const MIGRATIONS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS d1_migrations (
  * Reads `*.sql` files from a Wrangler migrations directory in name order, the order `wrangler d1 migrations apply`
  * uses.
  */
-export async function readD1Migrations(directory: string): Promise<D1Migration[]> {
-  const names = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
-  return Promise.all(names.map(async (name) => ({ name, sql: await readFile(join(directory, name), "utf8") })));
+export async function readD1Migrations(directory: string | URL): Promise<D1Migration[]> {
+  const path = typeof directory === "string" ? directory : fileURLToPath(directory);
+  const names = (await readdir(path)).filter((name) => name.endsWith(".sql")).sort();
+  return Promise.all(names.map(async (name) => ({ name, sql: await readFile(join(path, name), "utf8") })));
 }
 
 /**
@@ -34,6 +36,49 @@ export async function applyD1Migrations(
   migrations: readonly (D1Migration | string)[],
 ): Promise<string[]> {
   await db.exec(MIGRATIONS_TABLE_SQL.replace(/\s+/gu, " "));
+  return applyInOrder(db, migrations, async ({ name, sql }) => {
+    if (applyMockMigration(db, sql, RECORD_SQL, name)) return;
+    await db.exec(sql);
+    await db.prepare(RECORD_SQL).bind(name).run();
+  });
+}
+
+const RECORD_SQL = "INSERT INTO d1_migrations (name) VALUES (?)";
+
+interface MigrationLookup {
+  prepare(sql: string): { bind(name: string): { first(): Promise<unknown> } };
+}
+
+interface MigrationStatement<T> {
+  bind(name: string): T;
+  first(): Promise<unknown>;
+  run(): Promise<unknown>;
+}
+
+export interface MiniflareMigrationDatabase<T extends MigrationStatement<T>> {
+  prepare(sql: string): T;
+  batch(statements: T[]): Promise<unknown>;
+}
+
+/**
+ * Run each complete SQL file and its tracking row together on a local Miniflare
+ * D1 binding. Its exec() treats each newline as a statement boundary.
+ */
+export async function applyMiniflareMigrations<T extends MigrationStatement<T>>(
+  db: MiniflareMigrationDatabase<T>,
+  migrations: readonly (D1Migration | string)[],
+): Promise<string[]> {
+  await db.prepare(MIGRATIONS_TABLE_SQL).run();
+  return applyInOrder(db, migrations, async ({ name, sql }) => {
+    await db.batch([db.prepare(sql), db.prepare(RECORD_SQL).bind(name)]);
+  });
+}
+
+async function applyInOrder(
+  db: MigrationLookup,
+  migrations: readonly (D1Migration | string)[],
+  apply: (migration: D1Migration) => Promise<void>,
+): Promise<string[]> {
   const applied: string[] = [];
   for (const [index, migration] of migrations.entries()) {
     const { name, sql } =
@@ -43,8 +88,7 @@ export async function applyD1Migrations(
     if (existing) {
       continue;
     }
-    await db.exec(sql);
-    await db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").bind(name).run();
+    await apply({ name, sql });
     applied.push(name);
   }
   return applied;

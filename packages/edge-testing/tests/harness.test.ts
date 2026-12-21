@@ -54,6 +54,31 @@ describe("@santi020k/edge-testing harness helpers", () => {
     }
   });
 
+  it("rolls back a failed file and retries it without replaying prior migrations", async (t) => {
+    const db = createMockD1Database();
+    t.after(() => db.close());
+    const init = { name: "001.sql", sql: "CREATE TABLE notes (id INTEGER PRIMARY KEY); INSERT INTO notes VALUES (1);" };
+    const next = { name: "002.sql", sql: "ALTER TABLE notes ADD title TEXT; INSERT INTO notes (id) VALUES (1);" };
+    await assert.rejects(applyD1Migrations(db, [init, next]), /UNIQUE/);
+    assert.equal(await db.prepare("SELECT COUNT(*) FROM pragma_table_info('notes')").first("COUNT(*)"), 1);
+    assert.deepEqual((await db.prepare("SELECT name FROM d1_migrations").all()).results, [{ name: init.name }]);
+    const fixed = { ...next, sql: "ALTER TABLE notes ADD title TEXT; UPDATE notes SET title = 'a;b';" };
+    assert.deepEqual(await applyD1Migrations(db, [init, fixed]), [next.name]);
+    assert.deepEqual(await applyD1Migrations(db, [init, fixed]), []);
+    assert.equal(await db.prepare("SELECT title FROM notes").first("title"), "a;b");
+  });
+
+  it("rolls back the file if recording the migration fails", async (t) => {
+    const db = createMockD1Database();
+    t.after(() => db.close());
+    await applyD1Migrations(db, []);
+    await db.exec("CREATE TRIGGER busy BEFORE INSERT ON d1_migrations BEGIN SELECT RAISE(ABORT, 'busy'); END;");
+    await assert.rejects(applyD1Migrations(db, ["CREATE TABLE notes (id INTEGER)"]), /busy/);
+    assert.equal(await db.prepare("SELECT name FROM sqlite_master WHERE name = 'notes'").first(), null);
+    await db.exec("DROP TRIGGER busy");
+    assert.deepEqual(await applyD1Migrations(db, ["CREATE TABLE notes (id INTEGER)"]), ["0001.sql"]);
+  });
+
   it("models KV expiry, validation, and pagination against a test clock", async () => {
     const clock = createTestClock();
     const kv = createMockKvNamespace({ now: clock.now });

@@ -23,12 +23,14 @@ catalog:
   "@santi020k/og": 2.0.1
   "@santi020k/pawl": 1.0.0
   "@santi020k/pawl-policy": 1.0.0
+  "@santi020k/site": 1.0.0
   "@santi020k/tilde": 1.1.0
   "@types/node": 26.6.12
   astro: 7.5.2
   hono: 5.0.3
   knip: 6.56.2
   lint-staged: 17.7.0
+  miniflare: 5.20261216.0
   publint: 0.3.25
   sharp: 0.35.6
   # TypeScript 7 ships only the compiler: `tsc` comes from `typescript-7`. Tools that import the
