@@ -13,8 +13,7 @@ export interface EnvValidationIssue {
 }
 
 export type EnvValidationResult<T> =
-  | { data: T; issues: []; ok: true }
-  | { data?: undefined; issues: EnvValidationIssue[]; ok: false };
+  { data: T; issues: []; ok: true } | { data?: undefined; issues: EnvValidationIssue[]; ok: false };
 
 // A schema can interpolate any input into a message, including siblings or transformed
 // values. Keep field names and derive the explanation from a closed set of reasons.

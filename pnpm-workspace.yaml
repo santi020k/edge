@@ -8,8 +8,8 @@ allowBuilds:
   workerd: true
 
 catalog:
-  # Pawl 1.0.0 requires exactly this Biome version.
-  "@biomejs/biome": 2.6.10
+  # Pawl 1.1.0 requires exactly this Biome version.
+  "@biomejs/biome": 2.6.11
   "@arethetypeswrong/cli": 0.18.6
   "@astrojs/check": 0.9.12
   "@astrojs/markdown-satteri": 0.5.0
@@ -21,14 +21,14 @@ catalog:
   "@santi020k/commitprompt": 2.1.0
   "@santi020k/lumen-astro": 6.1.0
   "@santi020k/og": 2.0.1
-  "@santi020k/pawl": 1.0.0
-  "@santi020k/pawl-policy": 1.0.0
+  "@santi020k/pawl": 1.1.0
+  "@santi020k/pawl-policy": 1.1.0
   "@santi020k/site": 1.0.0
   "@santi020k/tilde": 1.1.0
   "@types/node": 26.6.12
   astro: 7.5.2
   hono: 5.0.3
-  knip: 6.56.2
+  knip: 6.57.0
   lint-staged: 17.7.0
   miniflare: 5.20261216.0
   publint: 0.3.25

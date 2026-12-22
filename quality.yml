@@ -133,6 +133,24 @@ hooks:
         args: [diff, --check, HEAD, --]
   pre-push:
     steps:
-      - name: Run repository verification
+      - name: Verify the frozen lockfile
         command: pnpm
-        args: [run, pre-push]
+        args: [install, --lockfile-only, --frozen-lockfile, --ignore-scripts]
+      - name: Check tool versions
+        command: quality
+        args: [stack, check]
+      - name: Lint workflows
+        command: quality
+        args: [check, --only, actionlint, --require-checks]
+      - name: Ensure Playwright has Chromium
+        command: pnpm
+        args: [--dir, apps/website, exec, playwright, install, chromium]
+      - name: Run package and website verification
+        command: env
+        args: [CI=true, pnpm, run, pre-push]
+      - name: Check the Worker bundle without uploading
+        command: pnpm
+        args: [--dir, apps/website, exec, wrangler, deploy, --dry-run]
+      - name: Test the packed consumer
+        command: pnpm
+        args: [run, check:consumer]
