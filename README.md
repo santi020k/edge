@@ -1,23 +1,18 @@
-<p align="center">
-  <a href="README.md">
+<h1 align="center">
+  <a href="https://edge.santi020k.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg">
-      <img src="docs/assets/readme/hero-light.svg" alt="Edge by santi020k — Shared edge policy. Application-owned state." width="1200" height="360">
+      <img src="docs/assets/readme/hero-light.svg" alt="Edge by santi020k — Shared edge policy. App-owned state." width="1200">
     </picture>
   </a>
-</p>
-
-<h1 align="center">Edge by santi020k</h1>
-
-<p align="center">Reusable Cloudflare Workers, Hono, D1, R2, Apple, and billing primitives with application-owned state.</p>
+</h1>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1c4e8a?style=flat-square" alt="License: MIT"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/workspace-Monorepo-11223a?style=flat-square" alt="Workspace: Monorepo"></a>
 </p>
 
-Reusable edge-backend foundation for Santiago-owned Cloudflare Workers and Hono applications. It standardizes the
-security-sensitive primitives every Worker repeats outside of authentication: typed environment preflight, error
+Edge gives Hono applications on Cloudflare Workers a shared set of backend tools. These include typed environment checks, error
 envelopes, security headers, strict CORS, HMAC-hashed D1 rate limiting, Turnstile and Cloudflare Access verification,
 transactional email delivery, protected R2 uploads and cleanup, Apple StoreKit and APNs helpers, and provider-agnostic
 billing webhooks with a D1 entitlement ledger.
