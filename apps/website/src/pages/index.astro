@@ -54,7 +54,7 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
   eventAt: event.created * 1000,
   externalRef: subscriptionId,
   planKey: "pro",
-  productKey: "coolstead",
+  productKey: "my-app",
   provider: "stripe",
   status: "active",
   subjectId: customerId,
@@ -103,7 +103,7 @@ await createEntitlementLedger(env.DB).upsertEntitlement({
             <a class="package-name package-link" href={`/packages/${pkg.slug}/`}>{pkg.name}</a>
             <span class="package-tag">{pkg.tag}</span>
           </div>
-          <p class="package-summary">{pkg.summary}</p>
+          <p class="package-summary">{pkg.card}</p>
           <div class="package-exports" aria-label={`Exports from ${pkg.name}`}>
             {pkg.exports.slice(0, 4).map((item) => (
               <span class="export-pill">{item}</span>

@@ -3,6 +3,8 @@ import edgePackage from "../../../../packages/edge/package.json" with { type: "j
 export const packageVersion = edgePackage.version;
 
 export interface EdgePackageSummary {
+  /** Short text for the home page and the social card, where about 75 characters fit two lines. */
+  card: string;
   /** One sentence for search results and link previews, at most 160 characters. */
   description: string;
   exports: readonly string[];
@@ -16,6 +18,7 @@ export interface EdgePackageSummary {
 
 export const edgePackages: readonly EdgePackageSummary[] = [
   {
+    card: "Env checks, error envelopes, CORS, signed tokens and cron leases for Hono.",
     exports: [
       "EnvSchema",
       "validateEnv",
@@ -49,6 +52,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     tag: "Foundation",
   },
   {
+    card: "Rate limits that never store raw IPs, Turnstile, Access and HMAC webhooks.",
     exports: [
       "createRateLimitMiddleware",
       "createD1RateLimitStore",
@@ -71,6 +75,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     tag: "Abuse & Access",
   },
   {
+    card: "Resend delivery, a local inbox preview and accessible EN/ES templates.",
     exports: [
       "createResendTransport",
       "createLocalMemoryTransport",
@@ -87,6 +92,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     tag: "Delivery",
   },
   {
+    card: "Magic-byte upload checks, owner-scoped keys and signed private downloads.",
     exports: [
       "sniffMimeType",
       "validateUpload",
@@ -106,6 +112,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     tag: "Storage",
   },
   {
+    card: "StoreKit 2, App Store Server API, Sign in with Apple and APNs.",
     exports: [
       "verifyAppStoreSignedTransaction",
       "verifyAppStoreSignedRenewalInfo",
@@ -127,6 +134,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     tag: "Apple",
   },
   {
+    card: "Stripe, Paddle, Lemon Squeezy and Google Play with a D1 entitlement ledger.",
     exports: [
       "verifyStripeWebhook",
       "verifyPaddleWebhook",
@@ -148,6 +156,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     tag: "Monetization",
   },
   {
+    card: "Encrypted Web Push, FCM and a D1 store that reaches every device.",
     exports: [
       "isAllowedWebPushEndpoint",
       "createVapidTokenGenerator",
@@ -169,6 +178,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     tag: "Push",
   },
   {
+    card: "Workers AI translation, chat and content checks that fail soft.",
     exports: [
       "translateText",
       "generateText",
@@ -188,6 +198,7 @@ export const edgePackages: readonly EdgePackageSummary[] = [
     tag: "AI",
   },
   {
+    card: "SQLite-backed D1, R2, KV and Durable Object fixtures for Node.js tests.",
     exports: [
       "createMockD1Database",
       "readD1Migrations",

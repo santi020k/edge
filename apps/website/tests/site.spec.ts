@@ -39,7 +39,8 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
   const tablist = page.getByRole("tablist", { name: "Package installation commands" });
   const npm = tablist.getByRole("tab", { name: "npm" });
   const local = tablist.getByRole("tab", { name: "Local build" });
-  await expect(page.getByText("npm install @santi020k/edge hono@4", { exact: false })).toBeVisible();
+  const installPanel = page.locator('[role="tabpanel"]:visible').filter({ hasText: "npm install @santi020k/edge" });
+  await expect(installPanel).toContainText("npm install @santi020k/edge hono@4");
   await npm.focus();
   await page.keyboard.press("ArrowRight");
   await expect(local).toBeFocused();
@@ -186,6 +187,22 @@ test("keeps long exports and guide navigation inside a narrow phone", async ({ p
   await expect(pager.getByRole("link")).toHaveCount(2);
   await pager.scrollIntoViewIfNeeded();
   for (const link of await pager.getByRole("link").all()) await expect(link).toBeInViewport({ ratio: 1 });
+});
+
+test("keeps the back to top button on screen and out of the page flow", async ({ page }) => {
+  await page.goto("/packages/");
+  const button = page.locator(".site-back-to-top");
+  await expect(button).toBeHidden();
+  const gap = await page
+    .locator(".site-footer")
+    .evaluate((footer) => document.documentElement.scrollHeight - (footer.getBoundingClientRect().bottom + scrollY));
+  expect(gap, "Empty strip below the footer").toBeLessThanOrEqual(1);
+
+  await page.evaluate(() => scrollTo(0, 1200));
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await expect(button).toHaveAccessibleName("Back to top");
+  await button.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 });
 
 test("opens each package guide from the package index", async ({ page }) => {

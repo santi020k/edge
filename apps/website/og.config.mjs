@@ -15,6 +15,28 @@ import {
 const packageManifest = "../../packages/edge/package.json";
 const { version } = JSON.parse(readFileSync(new URL(packageManifest, import.meta.url), "utf8"));
 
+const modules = edgePackages.filter(({ slug }) => slug !== "testing").map(({ slug }) => slug);
+const fixtures = ["D1", "R2", "KV", "DO", "fetch", "JWKS", "push", "clock"];
+
+/**
+ * Copy on the left and eight tiles on the right, large enough to read in a link preview. A module card highlights
+ * its own tile.
+ */
+function tiles({ accent, copy, data, text, theme }) {
+  const labels = data.module === "testing" ? fixtures : modules.map((name) => `/${name}`);
+  const cells = labels.map((label, index) => {
+    const active = label === `/${data.module}`;
+    const x = 805 + (index % 2) * 155;
+    const y = 185 + Math.floor(index / 2) * 80;
+    return `<rect x="${x}" y="${y}" width="145" height="70" rx="16" fill="${active ? "#11223a" : theme.panel}" stroke="${accent}" stroke-opacity="${active ? 1 : 0.32}"/>
+      <path d="M${x + 24} ${y + 27}l8 8l-8 8l-8-8Z" fill="${active ? "#ffae66" : accent}" fill-opacity="${active ? 1 : 0.45}"/>
+      ${text(label, { color: active ? "#f4f3ee" : theme.foreground, size: 24, weight: 700, x: x + 43, y: y + 43 })}`;
+  });
+  return `${copy({ bottom: 550, top: 130, width: 640, x: 72 })}
+    <rect x="790" y="170" width="330" height="340" rx="28" fill="${accent}" opacity="0.11"/>
+    ${cells.join("")}`;
+}
+
 export default definePresetConfig({
   cache: {
     sourceRoot: "../..",
@@ -24,24 +46,44 @@ export default definePresetConfig({
     edgeSite.card(homePage, {
       data: ({ title }) => ({
         badge: `v${version} · MIT`,
-        description: "Shared Cloudflare Workers and Hono policy primitives. Every application owns its own state.",
-        eyebrow: "Cloudflare Workers · Hono · D1 · R2",
+        description: "Rate limits, upload checks and webhook handling for Hono. Every app keeps its own data.",
         title,
-        variant: "product",
+        layout: "tiles",
       }),
     }),
     edgeSite.card(quickstartPage, {
-      data: ({ description, title }) => ({ badge: "Quickstart", description, title, variant: "docs" }),
+      data: () => ({
+        badge: "Guide",
+        description: "A Hono Worker with a checked env, rate limits, verified webhooks and real tests.",
+        title: "Cloudflare Workers quickstart",
+        layout: "tiles",
+      }),
     }),
     edgeSite.card(packagesPage, {
-      data: ({ description, title }) => ({ badge: "8 modules", description, title, variant: "docs" }),
+      data: ({ title }) => ({
+        badge: "Reference",
+        description: "Eight Worker modules and a test kit that share one version.",
+        title,
+        layout: "tiles",
+      }),
     }),
     edgeSite.card(boundariesPage, {
-      data: ({ description, title }) => ({ badge: "Security model", description, title, variant: "docs" }),
+      data: ({ title }) => ({
+        badge: "Security model",
+        description: "What Edge handles, and what every application keeps to itself.",
+        title,
+        layout: "tiles",
+      }),
     }),
     ...edgePackages.map((pkg) =>
       edgeSite.card(packagePage(pkg), {
-        data: ({ description, title }) => ({ badge: pkg.tag, description, title, variant: "docs" }),
+        data: () => ({
+          badge: pkg.tag,
+          description: pkg.card,
+          module: pkg.slug,
+          title: pkg.name.replace("@santi020k/", ""),
+          layout: "tiles",
+        }),
       }),
     ),
   ],
@@ -53,41 +95,7 @@ export default definePresetConfig({
       logo: "public/favicon.svg",
       name: siteName,
     },
-    decoration: (_data, _context, { accent, theme }) => `
-      <g transform="translate(790 160)">
-        <rect width="330" height="340" rx="40" fill="${accent}" opacity="0.11"/>
-        <g fill="none" stroke="${accent}" stroke-width="2.5" stroke-dasharray="6 7" opacity="0.58">
-          <path d="M126 126 92 98"/>
-          <path d="m204 126 34-28"/>
-          <path d="m126 214-34 28"/>
-          <path d="m204 214 34 28"/>
-        </g>
-        <g font-family="Inter" font-size="10" font-weight="700" letter-spacing="1.0">
-          <g transform="translate(14 22)">
-            <rect width="134" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
-            <text x="14" y="34" fill="${theme.foreground}">EDGE CORE</text>
-            <text x="14" y="58" fill="${theme.muted}" font-size="8">PREFLIGHT · CORS</text>
-          </g>
-          <g transform="translate(182 22)">
-            <rect width="134" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
-            <text x="14" y="34" fill="${theme.foreground}">EDGE GUARD</text>
-            <text x="14" y="58" fill="${theme.muted}" font-size="8">HMAC · TURNSTILE</text>
-          </g>
-          <g transform="translate(14 236)">
-            <rect width="134" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
-            <text x="14" y="34" fill="${theme.foreground}">R2 · APPLE</text>
-            <text x="14" y="58" fill="${theme.muted}" font-size="8">MEDIA · JWS · APNS</text>
-          </g>
-          <g transform="translate(182 236)">
-            <rect width="134" height="82" rx="16" fill="${theme.panel}" stroke="${accent}" stroke-opacity="0.32"/>
-            <text x="14" y="34" fill="${theme.foreground}">BILLING D1</text>
-            <text x="14" y="58" fill="${theme.muted}" font-size="8">WEBHOOKS · LEDGER</text>
-          </g>
-        </g>
-        <rect x="115" y="120" width="100" height="100" rx="24" fill="#11223a" stroke="${accent}" stroke-width="3"/>
-        <path fill="#f4f3ee" transform="translate(131 136) scale(1.2)" d="M9 21V15A6 6 0 0 1 15 9H44L38 17H18V21ZM47 35V41A6 6 0 0 1 41 47H12L18 39H38V35Z"/>
-        <path fill="#ffae66" transform="translate(131 136) scale(1.2)" d="M28 19L37 28L28 37L19 28Z"/>
-      </g>`,
+    layouts: { tiles: { pattern: "grid", render: tiles } },
     theme: {
       accent: "#1c4e8a",
       background: "#f6f4ef",
@@ -95,7 +103,6 @@ export default definePresetConfig({
       muted: "#42536b",
       panel: "#fcfbf8",
     },
-    variant: "product",
   },
   routeManifest: {
     cacheBust: true,
