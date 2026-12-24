@@ -62,6 +62,7 @@ Add `AI_CACHE_MIGRATION_SQL` to a D1 migration first. It creates one `edge_ai_ca
 
 ```ts
 import { checkContent } from "@santi020k/edge/ai";
+import { EdgeError } from "@santi020k/edge/core";
 
 const verdict = await checkContent(env.AI, {
   content: body.content,

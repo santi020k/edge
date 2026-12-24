@@ -26,7 +26,7 @@ Add `@santi020k/edge-testing` as a development dependency for local fixtures.
 | `@santi020k/edge/push`    | Web Push (VAPID, RFC 8291 encryption), FCM HTTP v1, retry decisions, and a D1 store that notifies every device of a user.                                                                                                                | [push](docs/push.md)       |
 | `@santi020k/edge/ai`      | Workers AI translation, chat generation, and yes/no content checks that fail soft, prompt redaction, and a hash-keyed D1 output cache.                                                                                                   | [ai](docs/ai.md)           |
 
-`hono` is a peer dependency. Install `zod` only when your own schemas use it. Both `validateEnv` and the
+`hono` is a peer dependency: any 4.x release from 4.13.16, or 5.x. Install `zod` only when your own schemas use it. Both `validateEnv` and the
 `edge-preflight` CLI accept Zod 4 schemas and synchronous parsers that implement [`EnvSchema`](docs/core.md#deploy-preflight).
 Test fixtures live in the separate [`@santi020k/edge-testing`](https://edge.santi020k.com/packages/testing/)
 package because they import Node built-ins that must never reach a Worker.
