@@ -12,7 +12,7 @@ catalog:
   "@biomejs/biome": 2.6.11
   "@arethetypeswrong/cli": 0.18.6
   "@astrojs/check": 0.9.12
-  "@astrojs/markdown-satteri": 0.5.0
+  "@astrojs/markdown-satteri": 0.5.1
   "@astrojs/sitemap": 3.7.8
   "@axe-core/playwright": 4.14.1
   "@commitlint/config-conventional": 21.3.0
@@ -26,36 +26,32 @@ catalog:
   "@santi020k/site": 1.0.0
   "@santi020k/tilde": 1.1.0
   "@types/node": 26.6.12
-  astro: 7.5.2
-  hono: 5.0.3
+  astro: 7.5.3
+  hono: 5.0.5
   knip: 6.57.0
-  lint-staged: 17.7.0
-  miniflare: 5.20261216.0
+  lint-staged: 17.7.1
+  miniflare: 5.20261217.1
   publint: 0.3.25
   sharp: 0.35.6
   # TypeScript 7 ships only the compiler: `tsc` comes from `typescript-7`. Tools that import the
   # compiler API (astro check, knip) resolve `typescript` to Microsoft's TypeScript 6 package until they support 7.
   typescript: npm:@typescript/typescript6@6.0.2
   typescript-7: npm:typescript@7.1.2
-  wrangler: 4.176.0
+  wrangler: 4.177.0
   zod: 4.6.7
 
 minimumReleaseAgeExclude:
   - "@santi020k/*"
 
+# Fixed releases of packages that a dependency still asks for in an affected version. Remove each one when
+# `pnpm audit` stays clean without it.
 overrides:
-  "zod@>=4.0.0 <4.6.6": 4.6.7
-  "undici@>=8.0.0 <8.12.2": 8.12.3
-  "undici@>=7.0.0 <7.30.1": 7.30.1
-  "http-cache-semantics@<=4.2.0": 4.3.0
-  "source-map-js@>=1.0.0 <1.2.2": 1.2.2
-  "sharp@<0.35.5": 0.35.5
-  "fflate@0.7.3": 0.7.5
-  "cross-spawn@>=7 <7.1.2": 7.1.2
-  "ws@>=8 <8.23.2": 8.23.2
-  "fast-uri@>=3 <3.1.9": 3.1.9
+  # SVGO 4, through Astro, asks for css-what 7 and css-select 6 with its affected domutils 3. SVGO only calls is(),
+  # selectAll() and selectOne() with its own adapter, which css-select 7 keeps with the patched domutils 4.
+  "svgo>css-select": 7.0.0
   "css-what@>=7 <8.1.0": 8.1.0
-  "shell-quote@>=1.8.4 <1.12.0": 1.12.0
-  "glob@>=10 <14.0.6": 14.0.6
-  "minimatch@>=9 <11.0.12": 11.0.12
-  "semver@>=7 <7.8.6": 7.8.6
+  "domutils@<4.1.0": 4.1.2
+  # Pawl's Solid plugin asks for parse5 7 and Astro Doctor pins 8.0.1.
+  "parse5@>=7 <8.1.1": 8.1.1
+  # Astro Doctor's ESLint asks for minimatch 10.
+  "minimatch@>=9 <11.0.12": 11.0.22
