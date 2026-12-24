@@ -97,7 +97,7 @@ The two packages share one version. Each application keeps its own backend and d
   each subpath in `docs/`.
 - `packages/edge-testing`: `@santi020k/edge-testing`, the Node-only test fixtures.
 - `apps/website`: the documentation site at [edge.santi020k.com](https://edge.santi020k.com), built with Astro 7,
-  Lumen UI 6 and `@santi020k/site`. Its module pages render the guides in `packages/edge/docs` and the `edge-testing`
+  Lumen UI 7 and `@santi020k/site`. Its module pages render the guides in `packages/edge/docs` and the `edge-testing`
   README.
 
 ## Develop
