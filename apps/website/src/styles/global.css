@@ -66,7 +66,8 @@ code:not(pre code) {
   font-size: 0.9em;
 }
 
-a:not([data-slot="button-link"]) {
+/* Outside Lumen's layers, this rule would also win over the color of the skip link and hide its text. */
+a:not([data-slot="button-link"], [data-slot="skip-link"]) {
   color: inherit;
 }
 
