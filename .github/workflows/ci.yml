@@ -80,3 +80,5 @@ jobs:
       contents: read
       deployments: write
     uses: ./.github/workflows/deploy-website.yml
+    # GitHub passes the secrets of the `website-production` environment to a called workflow only when they are inherited.
+    secrets: inherit
