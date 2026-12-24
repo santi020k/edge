@@ -96,6 +96,8 @@ a {
   /* Line the header up with the page column. */
   --ui-site-header-max-width: calc(var(--site-width) + var(--site-gutter) * 2);
   --ui-site-header-padding-inline: var(--site-gutter);
+  /* Keep one height. A header that grows near the top moves the page, and "Back to top" stops 4px short. */
+  --ui-site-header-scrolled-height: var(--ui-site-header-height);
   border-bottom: 1px solid hsl(var(--line) / 0.65);
   background: hsl(var(--canvas) / 0.92);
   backdrop-filter: blur(12px);

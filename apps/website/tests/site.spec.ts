@@ -205,7 +205,7 @@ test("keeps the back to top button on screen and out of the page flow", async ({
   expect(icon?.width, "The arrow stays visible when phones hide the label").toBeGreaterThan(8);
 
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  // Scrolling is animated. A click before it ends can stop a few pixels short of the top.
+  // Scrolling is animated, so wait for the end before measuring positions.
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY))
     .toBeLessThan(1);
