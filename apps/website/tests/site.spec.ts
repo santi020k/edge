@@ -201,6 +201,17 @@ test("keeps the back to top button on screen and out of the page flow", async ({
   await page.evaluate(() => scrollTo(0, 1200));
   await expect(button).toBeInViewport({ ratio: 1 });
   await expect(button).toHaveAccessibleName("Back to top");
+  const icon = await button.locator("svg").boundingBox();
+  expect(icon?.width, "The arrow stays visible when phones hide the label").toBeGreaterThan(8);
+
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  // Scrolling is animated. A click before it ends can stop a few pixels short of the top.
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY))
+    .toBeLessThan(1);
+  const credits = await page.locator(".footer-bottom").boundingBox();
+  const box = await button.boundingBox();
+  expect((credits?.y ?? 0) + (credits?.height ?? 0), "Footer lines under the button").toBeLessThanOrEqual(box?.y ?? 0);
   await button.click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 });

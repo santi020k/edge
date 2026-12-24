@@ -455,7 +455,8 @@ a {
   border-top: 1px solid hsl(var(--line) / 0.6);
   background: hsl(218 38% 10%);
   color: hsl(44 26% 94%);
-  padding-block: 3rem 2rem;
+  /* The space at the end keeps the last lines clear of the back to top button. */
+  padding-block: 3rem 5.25rem;
 }
 
 .site-footer-inner {
@@ -555,7 +556,7 @@ a {
     padding: 0;
   }
 
-  .site-back-to-top span {
+  .site-back-to-top-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -565,9 +566,15 @@ a {
   }
 }
 
+@media print {
+  .site-back-to-top {
+    display: none;
+  }
+}
+
 /* Long lines scroll under the copy button on phones, so it needs a solid background. */
-.ui-code-tabs .ui-code__copy {
-  background: var(--ui-code-bg);
+.ui-code-tabs .ui-code {
+  --ui-code-copy-bg: var(--ui-code-bg);
 }
 
 @media (max-width: 56rem) {
