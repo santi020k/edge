@@ -29,8 +29,7 @@ export interface VerifySignedTokenInput {
 export type SignedTokenFailure = "expired" | "invalid" | "malformed";
 
 export type SignedTokenResult =
-  | { claims: Record<string, unknown>; exp: number; valid: true }
-  | { reason: SignedTokenFailure; valid: false };
+  { claims: Record<string, unknown>; exp: number; valid: true } | { reason: SignedTokenFailure; valid: false };
 
 function requireKeyMaterial(secret: string, purpose: string): void {
   if (typeof secret !== "string" || secret.length === 0) {

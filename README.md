@@ -1,23 +1,19 @@
-<p align="center">
-  <a href="README.md">
+<h1 align="center">
+  <a href="https://edge.santi020k.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg">
-      <img src="docs/assets/readme/hero-light.svg" alt="Edge by santi020k — Shared edge policy. Application-owned state." width="1200" height="360">
+      <img src="docs/assets/readme/hero-light.svg" alt="Edge by santi020k — Shared edge policy. App-owned state." width="1200">
     </picture>
   </a>
-</p>
-
-<h1 align="center">Edge by santi020k</h1>
-
-<p align="center">Reusable Cloudflare Workers, Hono, D1, R2, Apple, and billing primitives with application-owned state.</p>
+</h1>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/@santi020k/edge"><img src="https://img.shields.io/npm/v/@santi020k/edge?style=flat-square&amp;color=1c4e8a" alt="npm version"></a>
+  <a href="https://github.com/santi020k/edge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/santi020k/edge/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1c4e8a?style=flat-square" alt="License: MIT"></a>
-  <a href="package.json"><img src="https://img.shields.io/badge/workspace-Monorepo-11223a?style=flat-square" alt="Workspace: Monorepo"></a>
 </p>
 
-Reusable edge-backend foundation for Santiago-owned Cloudflare Workers and Hono applications. It standardizes the
-security-sensitive primitives every Worker repeats outside of authentication: typed environment preflight, error
+Edge gives Hono applications on Cloudflare Workers a shared set of backend tools. These include typed environment checks, error
 envelopes, security headers, strict CORS, HMAC-hashed D1 rate limiting, Turnstile and Cloudflare Access verification,
 transactional email delivery, protected R2 uploads and cleanup, Apple StoreKit and APNs helpers, and provider-agnostic
 billing webhooks with a D1 entitlement ledger.
@@ -28,13 +24,17 @@ D1 database, reviewed SQL migrations, R2 buckets, secrets, webhook signing keys,
 <p align="center">
   <a href="https://edge.santi020k.com">Website</a>
   ·
-  <a href="#packages">Packages</a>
+  <a href="https://edge.santi020k.com/quickstart/">Quickstart</a>
+  ·
+  <a href="#packages">Modules</a>
   ·
   <a href="#develop">Development</a>
   ·
   <a href="#security-boundary">Security</a>
   ·
-  <a href="docs/road-to-v1.md">Road to v1</a>
+  <a href="docs/road-to-v1.md">Compatibility</a>
+  ·
+  <a href="https://github.com/santi020k/edge/releases">Releases</a>
 </p>
 
 ## Packages
@@ -48,7 +48,32 @@ npm install @santi020k/edge hono@4
 npm install -D @santi020k/edge-testing
 ```
 
-The [quickstart](https://edge.santi020k.com/quickstart/#install) shows the optional Zod schema and local build steps.
+```ts
+import { createErrorHandler, createHealthRoute, securityHeaders } from "@santi020k/edge/core";
+import { createD1RateLimitStore, createRateLimitMiddleware } from "@santi020k/edge/guard";
+import { Hono } from "hono";
+
+const app = new Hono<{ Bindings: { DB: D1Database; RATE_LIMIT_SECRET: string } }>();
+app.use("*", securityHeaders());
+app.onError(createErrorHandler());
+app.get("/health", createHealthRoute({ service: "api", version: "1.0.0" }));
+
+// Add RATE_LIMIT_MIGRATION_SQL to a D1 migration once. The table stores hashes, never raw IP addresses.
+app.use("/contact", (c, next) =>
+  createRateLimitMiddleware({
+    hmacSecret: c.env.RATE_LIMIT_SECRET,
+    limit: 5,
+    scope: "contact",
+    store: createD1RateLimitStore(c.env.DB),
+    windowSeconds: 60,
+  })(c, next),
+);
+
+export default app;
+```
+
+The [quickstart](https://edge.santi020k.com/quickstart/#install) continues with a checked environment, verified webhooks
+and tests that run your real migrations.
 
 | Import                                                       | Responsibility                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -62,7 +87,7 @@ The [quickstart](https://edge.santi020k.com/quickstart/#install) shows the optio
 | [`@santi020k/edge/ai`](packages/edge/docs/ai.md)             | Workers AI translation, chat generation, and yes/no content checks that fail soft, contact redaction for prompts, and a D1 cache keyed by a hash of the model and input.                                                                                                                                    |
 | [`@santi020k/edge-testing`](packages/edge-testing/README.md) | Node-only test fixtures, a separate dev dependency: SQLite-backed D1 that applies Wrangler migrations, R2, KV, and Durable Object fixtures, Turnstile and Resend mocks, ES256/RS256/VAPID/Web Push crypto fixtures, a fetch mock, and a test clock.                                                         |
 
-`hono` is a peer dependency. Install `zod` only if your project uses Zod schemas. Both `validateEnv` and
+`hono` is a peer dependency: any 4.x release from 4.13.16, or 5.x. Install `zod` only if your project uses Zod schemas. Both `validateEnv` and
 `edge-preflight` accept Zod 4 or a synchronous parser that implements [`EnvSchema`](packages/edge/docs/core.md#deploy-preflight).
 The two packages share one version. Each application keeps its own backend and database.
 
@@ -71,8 +96,9 @@ The two packages share one version. Each application keeps its own backend and d
 - `packages/edge`: `@santi020k/edge`, with one folder per subpath in `src/`, its tests in `tests/`, and the guide for
   each subpath in `docs/`.
 - `packages/edge-testing`: `@santi020k/edge-testing`, the Node-only test fixtures.
-- `apps/website`: Astro 7 + Lumen UI 6 documentation site prepared for `edge.santi020k.com`. Its module pages render
-  the guides in `packages/edge/docs` and the `edge-testing` README.
+- `apps/website`: the documentation site at [edge.santi020k.com](https://edge.santi020k.com), built with Astro 7,
+  Lumen UI 7 and `@santi020k/site`. Its module pages render the guides in `packages/edge/docs` and the `edge-testing`
+  README.
 
 ## Develop
 
@@ -90,7 +116,7 @@ Run the documentation website locally:
 pnpm dev:website
 ```
 
-Install the pinned Quality CLI (`4.4.0`) hooks and run the complete verification gate before handoff:
+Install the pinned Quality CLI (`4.6.0`) hooks and run the complete verification gate before handoff:
 
 ```sh
 pnpm hooks:install

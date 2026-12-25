@@ -18,28 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          persist-credentials: false
-          sparse-checkout: |
-            /.commitlintrc.json
-            /.quality-version
-            /.github/actions/setup-quality/
-          sparse-checkout-cone-mode: false
-      - name: Set up Quality
-        uses: ./.github/actions/setup-quality
-      - name: Check the title against the commit rules
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            PR_TITLE=$(gh pr view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
-          fi
-          if ! quality commit check --message="$PR_TITLE"; then
-            echo "::error::Use a Conventional Commit title, for example: feat(core): add env preflight formatter"
-            exit 1
-          fi
+      - name: Check the title against base rules
+        uses: santi020k/quality/actions/check-pr-title@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0

@@ -10,8 +10,8 @@
           "height": 630,
           "output": "home.webp",
           "primary": true,
-          "url": "/og/home.webp?v=c7c0f1870569",
-          "version": "c7c0f1870569",
+          "url": "/og/home.webp?v=1c795247262b",
+          "version": "1c795247262b",
           "width": 1200
         }
       ],
@@ -31,8 +31,8 @@
           "height": 630,
           "output": "quickstart.webp",
           "primary": true,
-          "url": "/og/quickstart.webp?v=3f106b8f2b28",
-          "version": "3f106b8f2b28",
+          "url": "/og/quickstart.webp?v=38e4fd4767db",
+          "version": "38e4fd4767db",
           "width": 1200
         }
       ],
@@ -40,7 +40,7 @@
       "schemaTypes": [
         "WebPage"
       ],
-      "title": "Quickstart"
+      "title": "Cloudflare Workers quickstart"
     },
     "/packages/": {
       "alt": "Edge by santi020k — modules of one edge package",
@@ -51,8 +51,8 @@
           "height": 630,
           "output": "packages.webp",
           "primary": true,
-          "url": "/og/packages.webp?v=7964b4912bb8",
-          "version": "7964b4912bb8",
+          "url": "/og/packages.webp?v=ac877616cb90",
+          "version": "ac877616cb90",
           "width": 1200
         }
       ],
@@ -71,8 +71,8 @@
           "height": 630,
           "output": "boundaries.webp",
           "primary": true,
-          "url": "/og/boundaries.webp?v=79d014b6b7da",
-          "version": "79d014b6b7da",
+          "url": "/og/boundaries.webp?v=d1f11f98e88a",
+          "version": "d1f11f98e88a",
           "width": 1200
         }
       ],
@@ -91,8 +91,8 @@
           "height": 630,
           "output": "package-core.webp",
           "primary": true,
-          "url": "/og/package-core.webp?v=06853db70c12",
-          "version": "06853db70c12",
+          "url": "/og/package-core.webp?v=db9a937fd104",
+          "version": "db9a937fd104",
           "width": 1200
         }
       ],
@@ -112,8 +112,8 @@
           "height": 630,
           "output": "package-guard.webp",
           "primary": true,
-          "url": "/og/package-guard.webp?v=be9215dd24ee",
-          "version": "be9215dd24ee",
+          "url": "/og/package-guard.webp?v=d651c2db37a5",
+          "version": "d651c2db37a5",
           "width": 1200
         }
       ],
@@ -133,8 +133,8 @@
           "height": 630,
           "output": "package-email.webp",
           "primary": true,
-          "url": "/og/package-email.webp?v=6187f91116a3",
-          "version": "6187f91116a3",
+          "url": "/og/package-email.webp?v=7c27ef1e2245",
+          "version": "7c27ef1e2245",
           "width": 1200
         }
       ],
@@ -154,8 +154,8 @@
           "height": 630,
           "output": "package-r2.webp",
           "primary": true,
-          "url": "/og/package-r2.webp?v=a59ebcda4928",
-          "version": "a59ebcda4928",
+          "url": "/og/package-r2.webp?v=6ad617978fdb",
+          "version": "6ad617978fdb",
           "width": 1200
         }
       ],
@@ -175,8 +175,8 @@
           "height": 630,
           "output": "package-apple.webp",
           "primary": true,
-          "url": "/og/package-apple.webp?v=958f809ac45f",
-          "version": "958f809ac45f",
+          "url": "/og/package-apple.webp?v=be98ae71b068",
+          "version": "be98ae71b068",
           "width": 1200
         }
       ],
@@ -196,8 +196,8 @@
           "height": 630,
           "output": "package-billing.webp",
           "primary": true,
-          "url": "/og/package-billing.webp?v=0461f9f2c1ef",
-          "version": "0461f9f2c1ef",
+          "url": "/og/package-billing.webp?v=be231ccb56ee",
+          "version": "be231ccb56ee",
           "width": 1200
         }
       ],
@@ -217,8 +217,8 @@
           "height": 630,
           "output": "package-push.webp",
           "primary": true,
-          "url": "/og/package-push.webp?v=3c5333b62a8b",
-          "version": "3c5333b62a8b",
+          "url": "/og/package-push.webp?v=99f9e922225b",
+          "version": "99f9e922225b",
           "width": 1200
         }
       ],
@@ -238,8 +238,8 @@
           "height": 630,
           "output": "package-ai.webp",
           "primary": true,
-          "url": "/og/package-ai.webp?v=fa4d665127dc",
-          "version": "fa4d665127dc",
+          "url": "/og/package-ai.webp?v=86703e6df2a5",
+          "version": "86703e6df2a5",
           "width": 1200
         }
       ],
@@ -259,8 +259,8 @@
           "height": 630,
           "output": "package-testing.webp",
           "primary": true,
-          "url": "/og/package-testing.webp?v=23b734eda518",
-          "version": "23b734eda518",
+          "url": "/og/package-testing.webp?v=ffdfd87dd73a",
+          "version": "ffdfd87dd73a",
           "width": 1200
         }
       ],

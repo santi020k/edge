@@ -1,10 +1,11 @@
-import { composeJsonLd, defineSchema, webPageSchema, webSiteSchema } from "@santi020k/og/schema";
+import { breadcrumbSchema, composeJsonLd, defineSchema, webPageSchema, webSiteSchema } from "@santi020k/og/schema";
 import { defineSite } from "@santi020k/og/site";
 import { type EdgePackageSummary, edgePackages, packageVersion } from "./packages.ts";
 
 export const siteName = "Edge by santi020k";
 const siteUrl = "https://edge.santi020k.com";
 export const repositoryUrl = "https://github.com/santi020k/edge";
+export const npmUrl = "https://www.npmjs.com/package/@santi020k/edge";
 
 const homeDescription =
   "Shared Cloudflare Workers, Hono, D1, R2, Apple, and billing policy primitives where every application owns its own state.";
@@ -60,7 +61,7 @@ export const quickstartPage = edgeSite.page({
   },
   pathname: "/quickstart/",
   schemaTypes: ["WebPage"],
-  title: "Quickstart",
+  title: "Cloudflare Workers quickstart",
 });
 
 export const packagesPage = edgeSite.page({
@@ -149,8 +150,9 @@ export const homeStructuredData = composeJsonLd(
     name: "@santi020k/edge",
     programmingLanguage: "TypeScript",
     runtimePlatform: "Cloudflare Workers",
-    sameAs: [repositoryUrl],
+    sameAs: [repositoryUrl, npmUrl],
     url: siteUrl,
+    version: packageVersion,
   }),
 );
 
@@ -159,7 +161,7 @@ export const quickstartStructuredData = composeJsonLd(
     description: quickstartDescription,
     id: `${siteUrl}/quickstart/#webpage`,
     inLanguage: "en",
-    name: "Quickstart",
+    name: "Cloudflare Workers quickstart",
     url: `${siteUrl}/quickstart/`,
   }),
   author,
@@ -209,6 +211,11 @@ export function packageStructuredData(pkg: EdgePackageSummary) {
       name: pkg.name,
       url,
     }),
+    breadcrumbSchema([
+      { name: "Edge", url: `${siteUrl}/` },
+      { name: "Packages", url: `${siteUrl}/packages/` },
+      { name: pkg.name, url },
+    ]),
     defineSchema({
       "@id": `${url}#software`,
       "@type": "SoftwareSourceCode",

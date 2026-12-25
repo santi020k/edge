@@ -1,10 +1,10 @@
 ---
 import { CopyButton, Icon } from "@santi020k/lumen-astro";
 import { packageVersion } from "../lib/packages";
-import { repositoryUrl } from "../lib/seo";
+import { npmUrl, repositoryUrl } from "../lib/seo";
 import BrandWordmark from "./BrandWordmark.astro";
 
-const cloneCommand = `git clone ${repositoryUrl}.git`;
+const installCommand = "npm install @santi020k/edge hono@4";
 const year = new Date().getFullYear();
 ---
 
@@ -19,13 +19,13 @@ const year = new Date().getFullYear();
         signing secrets, and deployment.
       </p>
       <div class="install-box footer-install">
-        <code>{cloneCommand}</code>
+        <code>{installCommand}</code>
         <CopyButton
           size="icon"
           variant="ghost"
-          value={cloneCommand}
-          label="Copy the Git clone command"
-          copiedLabel="Clone command copied"
+          value={installCommand}
+          label="Copy the install command"
+          copiedLabel="Install command copied"
         >
           <Icon name="copy" />
           <Icon slot="copied" name="check" />
@@ -49,6 +49,8 @@ const year = new Date().getFullYear();
       <h2>Project</h2>
       <ul>
         <li><a href={repositoryUrl} target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href={npmUrl} target="_blank" rel="noopener noreferrer">npm</a></li>
+        <li><a href={`${repositoryUrl}/releases`} target="_blank" rel="noopener noreferrer">Releases</a></li>
         <li><a href={`${repositoryUrl}/blob/main/SECURITY.md`} target="_blank" rel="noopener noreferrer">Security policy</a></li>
         <li><a href={`${repositoryUrl}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noopener noreferrer">Contributing</a></li>
         <li><a href="https://auth.santi020k.com" target="_blank" rel="noopener noreferrer">Auth by santi020k</a></li>

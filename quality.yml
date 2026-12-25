@@ -25,10 +25,6 @@ tools:
     enabled: true
     check: false
     required: true
-  eslint:
-    enabled: false
-  prettier:
-    enabled: false
 tasks:
   pawl:
     name: Pawl lint and formatting (Biome)
@@ -53,7 +49,14 @@ tasks:
   repository-check:
     name: Repository verification
     command: pnpm
-    args: [run, verify]
+    args: [run, verify:packages]
+    required: true
+    parser: generic
+  website-check:
+    name: Website verification
+    command: pnpm
+    args: [run, verify:website]
+    depends_on: [repository-check]
     required: true
     parser: generic
   og-audit:
@@ -61,7 +64,7 @@ tasks:
     command: pnpm
     args: [--silent, run, audit:seo:json]
     working_directory: apps/website
-    depends_on: [repository-check]
+    depends_on: [website-check]
     required: true
     parser: santi-og-json
 release:
@@ -96,8 +99,10 @@ deploy:
           command: sh
           args: [-c, 'printf ''{"revision":"%s"}\n'' "$QUALITY_DEPLOY_REVISION" > apps/website/dist/release.json']
         - name: Deploy to Cloudflare Workers
-          command: pnpm
-          args: [--filter, "@santi020k/edge-website", exec, wrangler, deploy]
+          # Only Wrangler is installed here. Use the repository's standalone compiler configuration.
+          command: wrangler
+          working_directory: apps/website
+          args: [deploy, --tsconfig, ../../tsconfig.package.json]
       check:
         urls:
           - https://edge.santi020k.com/
@@ -117,8 +122,33 @@ hooks:
       - name: Check staged files
         command: pnpm
         args: [run, pre-commit]
+  pre-pull:
+    steps:
+      - name: Check local changes for whitespace errors
+        command: git
+        args: [diff, --check, HEAD, --]
   pre-push:
     steps:
-      - name: Run repository verification
+      - name: Verify the frozen lockfile
+        command: pnpm
+        args: [install, --lockfile-only, --frozen-lockfile, --ignore-scripts]
+      - name: Check tool versions
+        command: quality
+        args: [stack, check]
+      - name: Lint workflows
+        command: quality
+        args: [check, --only, actionlint, --require-checks]
+      - name: Ensure Playwright has Chromium
+        command: pnpm
+        args: [--dir, apps/website, exec, playwright, install, chromium]
+      - name: Run package and website verification
         command: pnpm
         args: [run, pre-push]
+        env:
+          CI: "true"
+      - name: Check the Worker bundle without uploading
+        command: pnpm
+        args: [--dir, apps/website, exec, wrangler, deploy, --dry-run]
+      - name: Test the packed consumer
+        command: pnpm
+        args: [run, check:consumer]

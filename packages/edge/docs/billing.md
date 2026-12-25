@@ -89,7 +89,7 @@ type Bindings = {
   PUBSUB_PUSH_SERVICE_ACCOUNT: string;
 };
 
-const PRODUCT_KEY = "doppel";
+const PRODUCT_KEY = "my-app";
 // Module scope: one isolate reuses Google's signing keys and the API access token across requests.
 const jwksCache = createGoogleJwksCache();
 let playClient: GooglePlayDeveloperApiClient | undefined;
@@ -304,7 +304,7 @@ if (transaction.appAccountToken !== userId) {
 }
 await createEntitlementLedger(env.DB).upsertEntitlement({
   ...appStoreTransactionToEntitlement(transaction),
-  productKey: "doppel",
+  productKey: "my-app",
   subjectId: userId,
 });
 ```

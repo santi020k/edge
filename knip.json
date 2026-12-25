@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
-    ".": { "entry": ["scripts/check-consumer.mjs", "scripts/upgrade.mjs"] },
+    ".": { "entry": ["scripts/upgrade.mjs"] },
     "apps/website": {
       "entry": ["og.config.mjs", "src/pages/**/*.astro", "tests/**/*.ts"]
     },

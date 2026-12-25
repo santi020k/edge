@@ -1,3 +1,12 @@
+<p align="center">
+  <a href="https://edge.santi020k.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/santi020k/edge/main/docs/assets/readme/workspace-dark.svg">
+      <img src="https://raw.githubusercontent.com/santi020k/edge/main/docs/assets/readme/workspace-light.svg" alt="Edge by santi020k — Shared edge policy. App-owned state." width="1200">
+    </picture>
+  </a>
+</p>
+
 # `@santi020k/edge-testing`
 
 Node.js 22.23.4+ test fixtures for Cloudflare Workers and Hono code. Install the fixtures on their

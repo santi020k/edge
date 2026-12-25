@@ -55,7 +55,19 @@ body {
   line-height: 1.6;
 }
 
-a:not([data-slot="button-link"]) {
+/* Browsers reset code to their own monospace face, even inside a styled pre. */
+pre,
+code {
+  font-family: var(--ui-font-mono);
+}
+
+code:not(pre code) {
+  overflow-wrap: anywhere;
+  font-size: 0.9em;
+}
+
+/* Outside Lumen's layers, this rule would also win over the color of the skip link and hide its text. */
+a:not([data-slot="button-link"], [data-slot="skip-link"]) {
   color: inherit;
 }
 
@@ -82,6 +94,11 @@ a {
 }
 
 .site-masthead {
+  /* Line the header up with the page column. */
+  --ui-site-header-max-width: calc(var(--site-width) + var(--site-gutter) * 2);
+  --ui-site-header-padding-inline: var(--site-gutter);
+  /* Keep one height. A header that grows near the top moves the page, and "Back to top" stops 4px short. */
+  --ui-site-header-scrolled-height: var(--ui-site-header-height);
   border-bottom: 1px solid hsl(var(--line) / 0.65);
   background: hsl(var(--canvas) / 0.92);
   backdrop-filter: blur(12px);
@@ -336,7 +353,6 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin-top: auto;
   padding-top: 0.4rem;
 }
 
@@ -407,7 +423,7 @@ a {
   letter-spacing: -0.02em;
 }
 
-.docs-prose p,
+.docs-prose p:not(.eyebrow),
 .docs-prose li {
   color: hsl(var(--ink-soft));
 }
@@ -442,7 +458,8 @@ a {
   border-top: 1px solid hsl(var(--line) / 0.6);
   background: hsl(218 38% 10%);
   color: hsl(44 26% 94%);
-  padding-block: 3rem 2rem;
+  /* The space at the end keeps the last lines clear of the back to top button. */
+  padding-block: 3rem 5.25rem;
 }
 
 .site-footer-inner {
@@ -518,6 +535,49 @@ a {
   gap: 0.75rem;
   font-size: 0.84rem;
   color: hsl(215 16% 72%);
+}
+
+.site-footer .footer-bottom a {
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Lumen leaves the position to the page. Without one, the button sits below the footer. */
+.site-back-to-top {
+  position: fixed;
+  z-index: 30;
+  inset-block-end: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: calc(var(--site-gutter) + env(safe-area-inset-right, 0px));
+  box-shadow: 0 0.5rem 1.5rem hsl(218 38% 10% / 0.18);
+}
+
+@media (max-width: 40rem) {
+  .site-back-to-top {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+
+  .site-back-to-top-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media print {
+  .site-back-to-top {
+    display: none;
+  }
+}
+
+/* Long lines scroll under the copy button on phones, so it needs a solid background. */
+.ui-code-tabs .ui-code {
+  --ui-code-copy-bg: var(--ui-code-bg);
 }
 
 @media (max-width: 56rem) {

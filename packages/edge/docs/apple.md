@@ -304,6 +304,8 @@ On a 429, Apple's `Retry-After` header is a UNIX time in milliseconds. The clien
 (milliseconds) and sets a standard `Retry-After` header, in seconds, on the error, which `createErrorHandler` forwards:
 
 ```ts
+import { EdgeError } from "@santi020k/edge/core";
+
 try {
   await getAppStore(env).getTransactionInfo(transactionId);
 } catch (error) {

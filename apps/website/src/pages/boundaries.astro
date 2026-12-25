@@ -8,11 +8,11 @@ import { boundariesPage, boundariesStructuredData } from "../lib/seo";
     <p class="eyebrow">Security model</p>
     <h1>Application-owned boundaries</h1>
     <p>
-      Edge shares protocol implementation across Santiago-owned Workers while keeping every operational boundary inside
-      the consuming application.
+      Edge shares protocol code between Workers. Every operational boundary stays inside the application that installs
+      it.
     </p>
 
-    <h2>What the packages own</h2>
+    <h2>What Edge owns</h2>
     <ul>
       <li>Constant-time HMAC comparison, replay windows for timestamped webhooks, AES-256-GCM vault sealing, RFC 8291 Web Push encryption, and Web Crypto JWT signing/verification.</li>
       <li>Deterministic HTTP header policies (CORS allowlists, HSTS, <code>nosniff</code>, <code>no-store</code>).</li>
@@ -29,7 +29,7 @@ import { boundariesPage, boundariesStructuredData } from "../lib/seo";
     <h2>How Edge pairs with Auth</h2>
     <p>
       Use <a href="https://auth.santi020k.com" target="_blank" rel="noopener noreferrer">@santi020k/auth-cloudflare</a>{" "}
-      for sign-in, sessions, passkeys, and machine credentials. Layer <code>@santi020k/edge-*</code> beside it for
+      for sign-in, sessions, passkeys, and machine credentials. Use <code>@santi020k/edge</code> beside it for
       preflight checks, abuse protection, media storage, push notifications, and billing entitlements.
     </p>
   </article>

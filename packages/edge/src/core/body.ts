@@ -23,8 +23,7 @@ export interface StandardSchemaIssue {
 }
 
 export type StandardSchemaResult<Output> =
-  | { readonly issues?: undefined; readonly value: Output }
-  | { readonly issues: readonly StandardSchemaIssue[] };
+  { readonly issues?: undefined; readonly value: Output } | { readonly issues: readonly StandardSchemaIssue[] };
 
 export interface ReadBodyOptions {
   /** Largest body to accept, in bytes. Defaults to 64 KiB. Larger bodies fail with 413 before they are buffered. */

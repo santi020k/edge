@@ -11,8 +11,8 @@ permissions:
   security-events: write
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   repository:
@@ -27,27 +27,34 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.23.5
+          node-version: 22.24.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Set up Quality
-        uses: ./.github/actions/setup-quality
+        uses: santi020k/quality/actions/setup-quality@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
       - name: Check the santi020k tool stack
         run: quality stack check
-      - run: pnpm --filter @santi020k/edge-website exec playwright install --with-deps chromium
+      - if: github.event_name != 'push'
+        run: pnpm --filter @santi020k/edge-website exec playwright install --with-deps chromium
       - name: Install actionlint
         # tilde: ignore rhysd
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      # On main the parallel website job owns the build, metadata, tests and Worker dry run.
+      - name: Verify repository and packages on main
+        if: github.event_name == 'push'
+        run: quality check --exclude website-check,og-audit --require-checks --fail-level warning --report-level warning --format sarif > quality.sarif
       - name: Run Quality
-        uses: santi020k/quality@3705db634bd082c1b08a7ab688730a638ff918d5 # v4.5.0
+        if: github.event_name != 'push'
+        uses: santi020k/quality@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
         with:
-          version: v4.5.0
+          version: v4.6.0
           changed-only: false
           fail-level: warning
           report-level: warning
       - name: Verify the Cloudflare bundle without credentials
+        if: github.event_name != 'push'
         run: pnpm --filter @santi020k/edge-website exec wrangler deploy --dry-run
       - name: Test the packed packages in a clean project
         run: pnpm run check:consumer
@@ -66,3 +73,12 @@ jobs:
             apps/website/test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  website:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-website.yml
+    # GitHub passes the secrets of the `website-production` environment to a called workflow only when they are inherited.
+    secrets: inherit

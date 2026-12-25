@@ -39,7 +39,8 @@ test("renders home page, metadata, package suite, and keyboard install tabs", as
   const tablist = page.getByRole("tablist", { name: "Package installation commands" });
   const npm = tablist.getByRole("tab", { name: "npm" });
   const local = tablist.getByRole("tab", { name: "Local build" });
-  await expect(page.getByText("npm install @santi020k/edge hono@4", { exact: false })).toBeVisible();
+  const installPanel = page.locator('[role="tabpanel"]:visible').filter({ hasText: "npm install @santi020k/edge" });
+  await expect(installPanel).toContainText("npm install @santi020k/edge hono@4");
   await npm.focus();
   await page.keyboard.press("ArrowRight");
   await expect(local).toBeFocused();
@@ -188,6 +189,33 @@ test("keeps long exports and guide navigation inside a narrow phone", async ({ p
   for (const link of await pager.getByRole("link").all()) await expect(link).toBeInViewport({ ratio: 1 });
 });
 
+test("keeps the back to top button on screen and out of the page flow", async ({ page }) => {
+  await page.goto("/packages/");
+  const button = page.locator(".site-back-to-top");
+  await expect(button).toBeHidden();
+  const gap = await page
+    .locator(".site-footer")
+    .evaluate((footer) => document.documentElement.scrollHeight - (footer.getBoundingClientRect().bottom + scrollY));
+  expect(gap, "Empty strip below the footer").toBeLessThanOrEqual(1);
+
+  await page.evaluate(() => scrollTo(0, 1200));
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await expect(button).toHaveAccessibleName("Back to top");
+  const icon = await button.locator("svg").boundingBox();
+  expect(icon?.width, "The arrow stays visible when phones hide the label").toBeGreaterThan(8);
+
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  // Scrolling is animated, so wait for the end before measuring positions.
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY))
+    .toBeLessThan(1);
+  const credits = await page.locator(".footer-bottom").boundingBox();
+  const box = await button.boundingBox();
+  expect((credits?.y ?? 0) + (credits?.height ?? 0), "Footer lines under the button").toBeLessThanOrEqual(box?.y ?? 0);
+  await button.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
+
 test("opens each package guide from the package index", async ({ page }) => {
   await page.goto("/packages/");
 
@@ -225,3 +253,19 @@ test("serves branded 404 page with noindex", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/u);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the skip link is readable when it has focus in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.goto("/");
+    const link = page.locator('[data-slot="skip-link"]');
+    await link.focus();
+    await expect(link).toBeInViewport();
+    // axe reports text in the color of its background as incomplete, not as a violation, so require a pass.
+    const { passes } = await new AxeBuilder({ page })
+      .include('[data-slot="skip-link"]')
+      .withRules(["color-contrast"])
+      .analyze();
+    expect(passes.map(({ id }) => id)).toContain("color-contrast");
+  });
+}

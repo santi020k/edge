@@ -35,9 +35,7 @@ export type GooglePlaySubscriptionNotificationType =
 
 /** `OneTimeProductNotification.notificationType` names. */
 export type GooglePlayOneTimeProductNotificationType =
-  | "ONE_TIME_PRODUCT_CANCELED"
-  | "ONE_TIME_PRODUCT_PURCHASED"
-  | "ONE_TIME_PRODUCT_REWARDED";
+  "ONE_TIME_PRODUCT_CANCELED" | "ONE_TIME_PRODUCT_PURCHASED" | "ONE_TIME_PRODUCT_REWARDED";
 
 const SUBSCRIPTION_NOTIFICATION_TYPES: ReadonlyMap<number, GooglePlaySubscriptionNotificationType> = new Map([
   [1, "SUBSCRIPTION_RECOVERED"],

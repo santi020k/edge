@@ -91,6 +91,8 @@ app.use("/api/*", (context, next) =>
 Cloudflare's Rate Limiting binding sets the limit and its 10- or 60-second period in configuration:
 
 ```ts
+import { createRateLimitBindingMiddleware } from "@santi020k/edge/guard";
+
 app.use("/search", (context, next) =>
   createRateLimitBindingMiddleware({
     binding: context.env.SEARCH_LIMITER,
