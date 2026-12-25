@@ -25,10 +25,6 @@ tools:
     enabled: true
     check: false
     required: true
-  eslint:
-    enabled: false
-  prettier:
-    enabled: false
 tasks:
   pawl:
     name: Pawl lint and formatting (Biome)
@@ -146,8 +142,10 @@ hooks:
         command: pnpm
         args: [--dir, apps/website, exec, playwright, install, chromium]
       - name: Run package and website verification
-        command: env
-        args: [CI=true, pnpm, run, pre-push]
+        command: pnpm
+        args: [run, pre-push]
+        env:
+          CI: "true"
       - name: Check the Worker bundle without uploading
         command: pnpm
         args: [--dir, apps/website, exec, wrangler, deploy, --dry-run]
