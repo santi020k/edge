@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
       deployments: read
-    uses: santi020k/quality/.github/workflows/reusable-deploy-plan.yml@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+    uses: santi020k/quality/.github/workflows/reusable-deploy-plan.yml@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
     with:
       target: website
       force: ${{ inputs.force || false }}
@@ -41,16 +41,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: santi020k/quality/actions/setup-pnpm@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+      - uses: santi020k/quality/actions/setup-pnpm@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
         with:
           cache-save: default-branch
           node-version: 22.24.0
           working-directory: apps/website
           playwright-browsers: chromium
       - name: Set up Quality
-        uses: santi020k/quality/actions/setup-quality@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+        uses: santi020k/quality/actions/setup-quality@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
       - id: website
-        uses: santi020k/quality/actions/verify-website@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+        uses: santi020k/quality/actions/verify-website@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
       - name: Upload browser failures
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -78,15 +78,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: santi020k/quality/actions/setup-pnpm@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+      - uses: santi020k/quality/actions/setup-pnpm@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
         with:
           cache-save: default-branch
           node-version: 22.24.0
           install-ignore-scripts: "true"
           install-filter: "@santi020k/edge-website>wrangler"
       - name: Set up Quality
-        uses: santi020k/quality/actions/setup-quality@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
-      - uses: santi020k/quality/actions/restore-website@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+        uses: santi020k/quality/actions/setup-quality@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
+      - uses: santi020k/quality/actions/restore-website@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
         with:
           artifact-id: ${{ needs.build.outputs.artifact-id }}
           digest: ${{ needs.build.outputs.digest }}
@@ -107,7 +107,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Inspect the live metadata
-        uses: santi020k/quality/actions/inspect-metadata@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+        uses: santi020k/quality/actions/inspect-metadata@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
         with:
           urls: https://edge.santi020k.com/
           sitemap: true

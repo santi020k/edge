@@ -22,4 +22,4 @@ jobs:
       pull-requests: read
     steps:
       - name: Check the title against base rules
-        uses: santi020k/quality/actions/check-pr-title@92057e0741feb659d2e6b7fc7adea1a91fbea2fb # v4.5.1
+        uses: santi020k/quality/actions/check-pr-title@be1ea8337496156d502aa213df69ec4a28a06f2a # v4.6.0
