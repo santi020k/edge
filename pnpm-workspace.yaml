@@ -40,6 +40,9 @@ catalog:
   wrangler: 4.177.0
   zod: 4.6.7
 
+# Peer ranges must match, and a new release waits one day before it can be installed.
+strictPeerDependencies: true
+minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@santi020k/*"
 
